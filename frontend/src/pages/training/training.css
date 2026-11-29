@@ -1,0 +1,233 @@
+/* ---------- Training logs (トレーニングメモ) ---------- */
+.training-private-note {
+  margin: -8px 0 16px;
+}
+
+.training-filters summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 32px;
+}
+
+.training-filters[open] summary {
+  margin-bottom: 12px;
+}
+
+.training-filters .field input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.training-date {
+  margin: 20px 0 8px;
+  font-size: 1rem;
+  color: var(--muted);
+}
+
+.training-log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.training-log-program {
+  overflow-wrap: anywhere;
+}
+
+.training-log-exercises {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.training-log-exercises li {
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.training-set-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.training-set-chip {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.training-log-note {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 0.9375rem;
+}
+
+.training-log-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.training-dev-hint {
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  overflow-wrap: anywhere;
+}
+
+/* Editor */
+.training-program-fixed {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 16px;
+}
+
+.training-picker-day + .training-picker-day {
+  margin-top: 12px;
+}
+
+.training-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.training-pick {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.training-pick.selected {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.training-entry {
+  border-left: 4px solid var(--accent);
+}
+
+.training-entry-name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.training-sets {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.training-set-row {
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr) auto minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.training-set-no {
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+.training-times {
+  color: var(--muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.training-stepper {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 36px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.training-stepper button {
+  min-height: 48px;
+  border: 0;
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.training-stepper input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 4px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.125rem; /* 16px+ prevents zoom on iOS */
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.training-stepper input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.training-set-remove {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ng);
+  font: inherit;
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+@media (max-width: 420px) {
+  .training-set-row {
+    grid-template-columns: 1.4em minmax(0, 1fr) minmax(0, 1fr) 32px;
+  }
+  .training-times {
+    display: none;
+  }
+  .training-stepper {
+    grid-template-columns: 32px minmax(0, 1fr) 32px;
+  }
+}
+
+.training-editor .sticky-actions .button {
+  margin-top: 0;
+}

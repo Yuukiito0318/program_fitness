@@ -9,6 +9,152 @@ export type AdminAccount = {
   user_management_access: boolean
   /** Can create / edit / publish / unpublish news */
   news_management_access: boolean
+  /** Can reply / change status / assign / add notes to inquiries */
+  inquiry_management_access: boolean
+  /** Can view refund requests (true also for operators with the decision permission) */
+  refund_view_access: boolean
+  /** Can approve / reject refund requests and register 72h-exception requests */
+  refund_decision_access: boolean
+}
+
+type RefundUserRef = { id: number; nickname: string | null; email_address?: string }
+
+export type AdminRefundSummary = {
+  id: number
+  status: import('../types/refund').RefundStatus
+  status_label: string
+  /** Seller deadline passed without a response: the operator reviews directly */
+  direct_review: boolean
+  exception: boolean
+  order_number: string
+  program_title: string
+  price: number | null
+  buyer: RefundUserRef | null
+  seller: RefundUserRef | null
+  purchased_at: string
+  requested_at: string
+  seller_deadline_at: string
+  responded: boolean
+  decision: 'approved' | 'rejected' | null
+  decided_at: string | null
+}
+
+export type AdminRefundDetail = AdminRefundSummary & {
+  program_id: number | null
+  payment_method_label: string
+  purchase_deadline_at: string
+  within_purchase_window: boolean
+  viewing_blocked: boolean
+  reason: string
+  exception_reason: string | null
+  exception_by: string | null
+  seller_opinion: string | null
+  seller_responded_at: string | null
+  seller_deadline_passed: boolean
+  decision_reason: string | null
+  decided_by: string | null
+  refunded_at: string | null
+  /** The request is in a state that can be decided now */
+  decidable: boolean
+  /** The current operator has the decision permission */
+  can_decide: boolean
+  personal_info_visible: boolean
+  events: { id: number; action: string; action_label: string; actor: string; created_at: string }[]
+}
+
+/** viewable / blocked during a refund review / blocked after a refund / revoked (development demo access) */
+export type OrderViewingState = 'viewable' | 'blocked_refund_review' | 'blocked_refunded' | 'revoked'
+
+export const ORDER_VIEWING_LABELS: Record<OrderViewingState, string> = {
+  viewable: '閲覧可',
+  blocked_refund_review: '返金審査中のため停止',
+  blocked_refunded: '返金完了で停止',
+  revoked: '取り消し済み',
+}
+
+/** Demo order (購入・販売履歴). Only the sale price is returned: no platform fee / seller share. */
+export type AdminOrderSummary = {
+  id: number
+  order_number: string
+  purchased_at: string
+  program_title: string
+  buyer: RefundUserRef | null
+  seller: RefundUserRef | null
+  price: number | null
+  payment_method: 'card' | 'konbini'
+  payment_method_label: string
+  /** id is returned only to operators who may view refund requests */
+  refund: { id?: number; status: import('../types/refund').RefundStatus; status_label: string; requested_at: string } | null
+  viewing_state: OrderViewingState
+}
+
+export type AdminOrderDetail = AdminOrderSummary & {
+  program: {
+    id: number | null
+    deleted: boolean
+    title: string
+    category: import('../types/program').ProgramCategory | null
+    /** Missing (undefined) for demo orders created before these were added to the snapshot */
+    duration_value?: number | null
+    duration_unit?: import('../types/program').DurationUnit | null
+    split_method?: string | null
+    days_count: number
+    exercises_count: number
+  }
+  personal_info_visible: boolean
+  can_view_refunds: boolean
+}
+
+export type AdminOrderListResponse = {
+  orders: AdminOrderSummary[]
+  total: number
+  page: number
+  per_page: number
+  total_pages: number
+}
+
+export type AdminRefundListResponse = {
+  refund_requests: AdminRefundSummary[]
+  total: number
+  page: number
+  per_page: number
+  total_pages: number
+}
+
+type InquiryUserRef = { id: number; nickname: string | null; suspended: boolean; email_address?: string }
+
+export type AdminInquirySummary = {
+  id: number
+  /** member = sent while logged in / guest = no-login contact form */
+  source: 'member' | 'guest'
+  category: import('../types/inquiry').InquiryCategory
+  subject: string
+  status: import('../types/inquiry').InquiryStatus
+  user: InquiryUserRef | null
+  contact_name: string | null
+  /** Only for operators with personal info access */
+  contact_email?: string | null
+  /** Registered account with the same email as a guest inquiry (operators only) */
+  matched_user: InquiryUserRef | null
+  assigned_admin: { id: number; name: string } | null
+  created_at: string
+  last_message_at: string
+}
+
+export type AdminInquiryDetail = AdminInquirySummary & {
+  expected_reply_on: string | null
+  messages: { id: number; from: 'user' | 'admin'; admin_name: string | null; body: string; created_at: string }[]
+  notes: { id: number; admin_name: string; body: string; created_at: string }[]
+  events: { id: number; action: string; action_label: string; actor: string; data: Record<string, unknown>; created_at: string }[]
+  personal_info_visible: boolean
+}
+
+export type AdminInquiryListResponse = {
+  inquiries: AdminInquirySummary[]
+  total: number
+  page: number
+  per_page: number
+  total_pages: number
 }
 
 export type AccountStatus = 'active' | 'suspended'
@@ -107,4 +253,8 @@ export type AdminNewsListResponse = {
 
 export type AdminDashboard = {
   users: { total: number; suspended: number; new_last_7_days: number }
+  /** Only for operators with the inquiry management permission */
+  inquiries?: { open: number; in_progress: number }
+  /** Only for operators who may view refund requests */
+  refunds?: { awaiting_operator: number; awaiting_seller: number }
 }

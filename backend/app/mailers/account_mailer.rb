@@ -44,9 +44,9 @@ class AccountMailer < ApplicationMailer
   end
 
   private
-    # Contact shown in account notices. Not decided yet: set SUPPORT_CONTACT in backend/.env
-    # (an email address or a URL of the contact page).
+    # Contact shown in account notices. SUPPORT_CONTACT (backend/.env) overrides it; otherwise the
+    # no-login contact form, which suspended users can use (policy 8).
     def support_contact
-      ENV["SUPPORT_CONTACT"].presence || "（問い合わせ先が未設定です。運営は SUPPORT_CONTACT を設定してください）"
+      ENV["SUPPORT_CONTACT"].presence || "お問い合わせフォーム（ログイン不要）: #{frontend_url('/contact')}"
     end
 end

@@ -56,7 +56,12 @@ export function PublicProgramPage() {
         <div className="program-card-actions">
           <FavoriteButton key={p.id} programId={p.id} favorited={p.favorited} />
         </div>
-        <p className="hint">購入機能は準備中です。</p>
+        <div className="purchase-demo-cta">
+          <Link className="button" to={`/programs/${p.id}/purchase-demo`}>
+            購入手続きを体験する（デモ）
+          </Link>
+          <p className="hint">購入機能は準備中です。デモでは実際の請求・決済は発生しません。</p>
+        </div>
 
         <Section title="プログラムの内容" text={p.description} />
         <Section title="対象者" text={p.target_audience} />

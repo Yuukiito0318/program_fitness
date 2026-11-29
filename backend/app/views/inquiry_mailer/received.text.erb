@@ -1,0 +1,26 @@
+program fitness をご利用いただきありがとうございます。
+お問い合わせを受け付けました。運営からの回答をお待ちください。
+
+■ 受付番号
+No.<%= @inquiry.id %>
+
+<% unless @guest %>
+■ 種類
+<%= Inquiry::CATEGORIES[@inquiry.category] %>
+
+■ 件名
+<%= @inquiry.subject %>
+
+■ お問い合わせ内容
+<%= @body %>
+
+<% end %>
+<%= @reply_guide %>
+
+<% if @guest %>
+運営からの回答は、このメールアドレス宛にお送りします。
+お心当たりのない場合は、このメールを破棄してください。
+<% else %>
+対応状況と運営からの返信は、以下のページ（ログインが必要です）で確認できます。
+<%= @url %>
+<% end %>

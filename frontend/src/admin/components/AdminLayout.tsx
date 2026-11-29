@@ -21,6 +21,9 @@ export function AdminLayout() {
             ダッシュボード
           </NavLink>
           <NavLink to="/admin/users">ユーザー管理</NavLink>
+          <NavLink to="/admin/orders">購入・販売履歴</NavLink>
+          {admin?.inquiry_management_access && <NavLink to="/admin/inquiries">お問い合わせ</NavLink>}
+          {admin?.refund_view_access && <NavLink to="/admin/refunds">返金審査</NavLink>}
           <NavLink to="/admin/news">ニュース管理</NavLink>
         </nav>
         <div className="admin-account">

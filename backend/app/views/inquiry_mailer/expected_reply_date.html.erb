@@ -1,0 +1,9 @@
+<p>program fitness をご利用いただきありがとうございます。<br>
+お問い合わせ（No.<%= @inquiry.id %>「<%= @inquiry.subject %>」）について、現在確認を進めています。</p>
+
+<p><strong>回答予定日</strong>：<%= l(@date, format: :long) %></p>
+<p>予定日は目安です。状況により前後する場合があります。</p>
+
+<% unless @guest %>
+<p>対応状況は、<a href="<%= @url %>">お問い合わせ詳細ページ</a>（ログインが必要です）で確認できます。</p>
+<% end %>

@@ -1,0 +1,20 @@
+<p>program fitness をご利用いただきありがとうございます。<br>
+お問い合わせを受け付けました。運営からの回答をお待ちください。</p>
+
+<p><strong>受付番号</strong>：No.<%= @inquiry.id %></p>
+
+<% unless @guest %>
+<p><strong>種類</strong>：<%= Inquiry::CATEGORIES[@inquiry.category] %><br>
+<strong>件名</strong>：<%= @inquiry.subject %></p>
+<p><strong>お問い合わせ内容</strong></p>
+<p style="white-space: pre-wrap;"><%= @body %></p>
+<% end %>
+
+<p><%= @reply_guide %></p>
+
+<% if @guest %>
+<p>運営からの回答は、このメールアドレス宛にお送りします。<br>
+お心当たりのない場合は、このメールを破棄してください。</p>
+<% else %>
+<p>対応状況と運営からの返信は、<a href="<%= @url %>">お問い合わせ詳細ページ</a>（ログインが必要です）で確認できます。</p>
+<% end %>

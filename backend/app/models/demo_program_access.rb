@@ -1,0 +1,124 @@
+# 開発用デモアクセス — a development-only stand-in for "purchased program with valid viewing access"
+# (a demo order). Used by the training log and the refund request demo.
+#
+# Real purchases and payments are NOT implemented, so this is NOT purchase data and must never be treated as
+# a real paid purchase. No payment is made, and there is no card, bank account, or checkout information:
+# payment_method is only a display label ("card" / "konbini").
+#
+# Production safety (three layers):
+#   1. Rows are created only by `rails dev:grant_program_access` (aborts outside development).
+#   2. Creating a row fails validation outside development/test.
+#   3. `usable` / `listable` return nothing outside development/test, so stray rows never grant access.
+#
+# snapshot: program content at purchase time. Training logs and the purchased-program view use it, so later
+# edits or deletion of the program never change the purchased content (spec: 購入時点の内容を保持).
+#
+# Viewing access (spec): blocked while a refund request is under review and after a refund is completed;
+# restored when the refund request is rejected (see RefundRequest#blocks_viewing?).
+class DemoProgramAccess < ApplicationRecord
+  # Spec (confirmed): 購入者は購入完了から72時間以内に返金申請できる（購入完了時刻から計算）。
+  REFUND_WINDOW = 72.hours
+  PAYMENT_METHODS = { "card" => "クレジットカード（デモ）", "konbini" => "コンビニ決済（デモ）" }.freeze
+
+  belongs_to :user
+  belongs_to :program, optional: true # nil after the program is deleted; the snapshot remains
+  belongs_to :seller, class_name: "User", optional: true # program owner at purchase time
+  has_many :training_logs, dependent: :restrict_with_exception
+  has_one :refund_request, dependent: :restrict_with_exception
+
+  scope :active, -> { where(revoked_at: nil) }
+  scope :without_blocking_refund, -> { where.not(id: RefundRequest.blocking_view.select(:demo_program_access_id)) }
+  # Accesses that allow viewing and recording. Always empty outside development/test.
+  scope :usable, -> { enabled_environment? ? active.without_blocking_refund : none }
+  # Demo purchases shown in the purchase history. Always empty outside development/test.
+  scope :listable, -> { enabled_environment? ? all : none }
+
+  validates :snapshot, :granted_at, :purchased_at, :order_number, presence: true
+  validates :payment_method, inclusion: { in: PAYMENT_METHODS.keys }
+  validate :only_in_enabled_environment, on: :create
+
+  def self.enabled_environment?
+    Rails.env.development? || Rails.env.test?
+  end
+
+  def self.grant!(user:, program:, payment_method: "card", purchased_at: Time.current)
+    create!(user: user, program: program, seller: program.user, price: program.price,
+            payment_method: payment_method, purchased_at: purchased_at, granted_at: Time.current,
+            order_number: generate_order_number(purchased_at), snapshot: snapshot_of(program))
+  end
+
+  # Same look as the checkout demo ("DEMO-YYYYMMDD-XXXX"), so it can never be mistaken for a real order.
+  def self.generate_order_number(time)
+    loop do
+      number = "DEMO-#{time.strftime('%Y%m%d')}-#{SecureRandom.alphanumeric(6).upcase}"
+      return number unless exists?(order_number: number)
+    end
+  end
+
+  # Exercise keys ("d1e2" = day 1, exercise 2) are stable inside one snapshot.
+  def self.snapshot_of(program)
+    {
+      "program_id" => program.id,
+      "title" => program.title,
+      "category" => program.category,
+      # Added 2026-11-30 for the operator order view; accesses granted earlier do not have these keys.
+      "duration_value" => program.duration_value,
+      "duration_unit" => program.duration_unit,
+      "split_method" => program.split_method,
+      "days" => program.days.map.with_index(1) do |day, i|
+        {
+          "name" => day.name,
+          "note" => day.note,
+          "exercises" => day.exercises.map.with_index(1) do |ex, j|
+            { "key" => "d#{i}e#{j}", "name" => ex.name, "sets" => ex.sets, "reps" => ex.reps,
+              "weight" => ex.weight, "rest" => ex.rest, "note" => ex.note }
+          end
+        }
+      end
+    }
+  end
+
+  # Viewing the purchased content and recording training logs.
+  def recordable?
+    self.class.enabled_environment? && revoked_at.nil? && !view_blocked_by_refund?
+  end
+  alias_method :viewable?, :recordable?
+
+  def view_blocked_by_refund?
+    refund_request.present? && refund_request.blocks_viewing?
+  end
+
+  def revoke!
+    update!(revoked_at: Time.current)
+  end
+
+  def refund_deadline_at
+    purchased_at + REFUND_WINDOW
+  end
+
+  def refund_window_open?(now = Time.current)
+    now <= refund_deadline_at
+  end
+
+  def payment_method_label
+    PAYMENT_METHODS[payment_method]
+  end
+
+  def title
+    snapshot["title"]
+  end
+
+  def days
+    Array(snapshot["days"])
+  end
+
+  def snapshot_exercise(key)
+    @snapshot_exercises ||= days.flat_map { |d| Array(d["exercises"]) }.index_by { |e| e["key"] }
+    @snapshot_exercises[key]
+  end
+
+  private
+    def only_in_enabled_environment
+      errors.add(:base, "開発用デモアクセスは開発環境でのみ作成できます") unless self.class.enabled_environment?
+    end
+end

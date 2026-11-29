@@ -60,6 +60,9 @@ export function LoginPage() {
           <span aria-hidden="true"> ・ </span>
           <Link to="/signup">新規登録</Link>
         </p>
+        <p className="form-footer">
+          <Link to="/contact">ログインできない場合のお問い合わせ</Link>
+        </p>
       </form>
     </>
   )

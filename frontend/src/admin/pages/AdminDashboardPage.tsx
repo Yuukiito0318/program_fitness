@@ -24,6 +24,18 @@ export function AdminDashboardPage() {
         <Stat label="ユーザー総数" value={data?.users.total} to="/admin/users" />
         <Stat label="停止中ユーザー" value={data?.users.suspended} to="/admin/users?status=suspended" warn />
         <Stat label="新規登録（直近7日）" value={data?.users.new_last_7_days} />
+        {data?.inquiries && (
+          <>
+            <Stat label="未対応の問い合わせ" value={data.inquiries.open} to="/admin/inquiries?status=open" warn />
+            <Stat label="対応中の問い合わせ" value={data.inquiries.in_progress} to="/admin/inquiries?status=in_progress" />
+          </>
+        )}
+        {data?.refunds && (
+          <>
+            <Stat label="審査待ちの返金（運営審査中）" value={data.refunds.awaiting_operator} to="/admin/refunds?status=operator_reviewing" warn />
+            <Stat label="販売者確認中の返金" value={data.refunds.awaiting_seller} to="/admin/refunds?status=seller_reviewing" />
+          </>
+        )}
       </div>
     </>
   )

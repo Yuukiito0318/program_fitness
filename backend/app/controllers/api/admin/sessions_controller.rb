@@ -35,7 +35,10 @@ module Api
           { id: admin.id, name: admin.name, email_address: admin.email_address,
             personal_info_access: admin.personal_info_access,
             user_management_access: admin.user_management_access,
-            news_management_access: admin.news_management_access }
+            news_management_access: admin.news_management_access,
+            inquiry_management_access: admin.inquiry_management_access,
+            refund_view_access: admin.can_view_refunds?,
+            refund_decision_access: admin.refund_decision_access }
         end
     end
   end

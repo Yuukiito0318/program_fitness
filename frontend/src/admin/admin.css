@@ -197,6 +197,55 @@
   margin-left: 8px;
 }
 
+.inquiry-filters {
+  grid-template-columns: 2fr 1fr 1fr 1fr 1fr;
+}
+
+@media (max-width: 900px) {
+  .inquiry-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.refund-filters {
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+}
+
+@media (max-width: 900px) {
+  .refund-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.order-filters {
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+}
+
+@media (max-width: 900px) {
+  .order-filters {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .order-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.radio-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.card.internal {
+  border-style: dashed;
+  background: rgba(224, 164, 0, 0.06);
+}
+
 .news-admin-filters {
   grid-template-columns: 1fr 1fr;
 }

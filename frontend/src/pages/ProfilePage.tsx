@@ -56,6 +56,27 @@ export function ProfilePage() {
         </Link>
         <p className="hint">メールアドレスの変更は今後対応予定です。</p>
       </section>
+
+      <section className="card">
+        <h2>購入・返金（デモ）</h2>
+        <p className="hint">購入したプログラムの確認と返金申請、販売したプログラムへの返金申請の確認ができます。</p>
+        <div className="button-row">
+          <Link className="button secondary" to="/purchases">
+            購入履歴
+          </Link>
+          <Link className="button secondary" to="/sales/refunds">
+            販売したプログラムの返金申請
+          </Link>
+        </div>
+      </section>
+
+      <section className="card">
+        <h2>お問い合わせ</h2>
+        <p className="hint">運営へのお問い合わせと、これまでのお問い合わせ・返信を確認できます。</p>
+        <Link className="button secondary" to="/inquiries">
+          お問い合わせ一覧
+        </Link>
+      </section>
     </>
   )
 }

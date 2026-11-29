@@ -6,6 +6,9 @@
 # - personal_info_access   : see and search email address / birth date
 # - user_management_access : suspend / unsuspend user accounts
 # - news_management_access : create / edit / publish / unpublish news (viewing news is open to every operator)
+# - inquiry_management_access : reply / change status / assign / add notes to inquiries (viewing is open to every operator)
+# - refund_view_access     : view refund requests (list / detail)
+# - refund_decision_access : final decision (approve / reject) and registering 72h-exception requests (implies viewing)
 # Permissions are changed only with `rails admin:permissions` on the server.
 class AdminUser < ApplicationRecord
   PASSWORD_MIN_LENGTH = 12
@@ -26,5 +29,9 @@ class AdminUser < ApplicationRecord
 
   def enabled?
     disabled_at.nil?
+  end
+
+  def can_view_refunds?
+    refund_view_access? || refund_decision_access?
   end
 end

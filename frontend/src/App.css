@@ -688,6 +688,70 @@ article .program-card-actions {
   opacity: 0.5;
 }
 
+/* ---------- Footer ---------- */
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 20px;
+  padding: 20px 16px 32px;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.site-footer a {
+  color: var(--muted);
+}
+
+/* ---------- Inquiry conversation ---------- */
+.thread {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.thread-item {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.thread-item.admin {
+  border-left: 4px solid var(--accent);
+}
+
+.thread-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.thread-head strong {
+  color: var(--text);
+}
+
+/* Message text is plain text: keep line breaks, never interpret HTML. */
+.thread-body {
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Purchase demo CTA on the public program page */
+.purchase-demo-cta {
+  margin: 8px 0 4px;
+}
+
+.purchase-demo-cta .button {
+  margin-top: 0;
+}
+
 .link-button {
   padding: 0;
   border: none;

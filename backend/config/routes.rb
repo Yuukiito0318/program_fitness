@@ -27,10 +27,24 @@ Rails.application.routes.draw do
       resources :users, only: %i[index show] do                        # /api/admin/users
         resource :suspension, only: %i[create destroy]                 # /api/admin/users/:user_id/suspension
       end
+      resources :inquiries, only: %i[index show update] do             # /api/admin/inquiries
+        resources :replies, only: :create, controller: "inquiry_replies"   # /api/admin/inquiries/:inquiry_id/replies
+        resources :notes, only: :create, controller: "inquiry_notes"       # /api/admin/inquiries/:inquiry_id/notes
+      end
+      resources :operators, only: :index                               # /api/admin/operators
+      # Purchases / sales (demo orders). Read only: no update / destroy routes on purpose.
+      resources :orders, only: %i[index show]                          # /api/admin/orders
+      # Refund requests (demo: state only, no refund API). View / decision permissions are separate.
+      resources :refund_requests, only: %i[index show create] do       # /api/admin/refund_requests (create = 72h exception)
+        resource :decision, only: :create, controller: "refund_decisions"  # /api/admin/refund_requests/:refund_request_id/decision
+      end
       resources :news, only: %i[index show create update] do           # /api/admin/news
         resource :publication, only: %i[create destroy], controller: "news_publications"  # /api/admin/news/:news_id/publication
       end
     end
+
+    # Contact form without login (e.g. for suspended users). Same response whether or not an account exists.
+    resource :contact, only: :create                                   # POST /api/contact
 
     # Public news (published only, no login required)
     resources :news, only: %i[index show]                              # /api/news
@@ -39,6 +53,19 @@ Rails.application.routes.draw do
     namespace :my do
       resources :programs, only: %i[index show create update destroy]   # /api/my/programs
       resources :favorites, only: %i[index create destroy], param: :program_id  # /api/my/favorites
+      resources :inquiries, only: %i[index show create] do               # /api/my/inquiries
+        resources :messages, only: :create, controller: "inquiry_messages"   # /api/my/inquiries/:inquiry_id/messages
+      end
+      # Training logs (トレーニングメモ). Own records only.
+      resources :training_programs, only: :index                        # /api/my/training_programs
+      resources :training_logs, only: %i[index show create update destroy]  # /api/my/training_logs
+      # Demo purchases (purchase history / purchased-program view) and refund requests (demo: state only)
+      resources :purchases, only: %i[index show] do                     # /api/my/purchases
+        resource :refund_request, only: :create, controller: "purchase_refund_requests"  # /api/my/purchases/:purchase_id/refund_request
+      end
+      resources :sales_refund_requests, only: %i[index show] do         # /api/my/sales_refund_requests (seller side)
+        post :respond, on: :member                                       # /api/my/sales_refund_requests/:id/respond
+      end
     end
   end
 end

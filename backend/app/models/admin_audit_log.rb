@@ -9,7 +9,16 @@ class AdminAuditLog < ApplicationRecord
     "create_news" => "ニュース作成",
     "update_news" => "ニュース編集",
     "publish_news" => "ニュース公開",
-    "unpublish_news" => "ニュース非公開"
+    "unpublish_news" => "ニュース非公開",
+    "view_inquiry" => "問い合わせの閲覧",
+    "reply_inquiry" => "問い合わせへの返信",
+    "update_inquiry" => "問い合わせの対応状況・担当者の変更",
+    "add_inquiry_note" => "問い合わせ内部メモの追加",
+    "view_refund_request" => "返金申請の閲覧",
+    "view_order" => "購入・販売履歴（デモ注文）の閲覧",
+    "decide_refund_request" => "返金申請の判断（承認・却下）",
+    "register_refund_exception" => "72時間経過後の返金例外申請の登録",
+    "refund_decision_rejected" => "返金申請の判断の拒否（権限なし・処理済みなど）"
   }.freeze
 
   belongs_to :admin_user

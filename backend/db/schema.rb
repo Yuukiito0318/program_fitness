@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_154716) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_30_100200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -65,7 +65,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_154716) do
     t.datetime "updated_at", null: false
     t.boolean "user_management_access", default: false, null: false
     t.boolean "news_management_access", default: false, null: false
+    t.boolean "inquiry_management_access", default: false, null: false
+    t.boolean "refund_view_access", default: false, null: false
+    t.boolean "refund_decision_access", default: false, null: false
     t.index ["email_address"], name: "index_admin_users_on_email_address", unique: true
+  end
+
+  create_table "demo_program_accesses", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "program_id"
+    t.jsonb "snapshot", null: false
+    t.datetime "granted_at", null: false
+    t.datetime "revoked_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "order_number", null: false
+    t.integer "price"
+    t.string "payment_method", null: false
+    t.datetime "purchased_at", null: false
+    t.bigint "seller_id"
+    t.index ["order_number"], name: "index_demo_program_accesses_on_order_number", unique: true
+    t.index ["program_id"], name: "index_demo_program_accesses_on_program_id"
+    t.index ["seller_id"], name: "index_demo_program_accesses_on_seller_id"
+    t.index ["user_id", "program_id"], name: "index_demo_program_accesses_active_unique", unique: true, where: "(revoked_at IS NULL)"
+    t.index ["user_id"], name: "index_demo_program_accesses_on_user_id"
   end
 
   create_table "favorites", force: :cascade do |t|
@@ -76,6 +99,57 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_154716) do
     t.index ["program_id"], name: "index_favorites_on_program_id"
     t.index ["user_id", "program_id"], name: "index_favorites_on_user_id_and_program_id", unique: true
     t.index ["user_id"], name: "index_favorites_on_user_id"
+  end
+
+  create_table "inquiries", force: :cascade do |t|
+    t.bigint "user_id"
+    t.string "category", null: false
+    t.string "subject", null: false
+    t.string "status", default: "open", null: false
+    t.bigint "assigned_admin_id"
+    t.date "expected_reply_on"
+    t.datetime "last_message_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.string "source", default: "member", null: false
+    t.string "contact_name"
+    t.string "contact_email"
+    t.bigint "matched_user_id"
+    t.index ["assigned_admin_id"], name: "index_inquiries_on_assigned_admin_id"
+    t.index ["matched_user_id"], name: "index_inquiries_on_matched_user_id"
+    t.index ["status", "created_at"], name: "index_inquiries_on_status_and_created_at"
+    t.index ["user_id", "created_at"], name: "index_inquiries_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_inquiries_on_user_id"
+  end
+
+  create_table "inquiry_events", force: :cascade do |t|
+    t.bigint "inquiry_id", null: false
+    t.string "actor_type", null: false
+    t.bigint "actor_id"
+    t.string "action", null: false
+    t.jsonb "data", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["inquiry_id", "created_at"], name: "index_inquiry_events_on_inquiry_id_and_created_at"
+    t.index ["inquiry_id"], name: "index_inquiry_events_on_inquiry_id"
+  end
+
+  create_table "inquiry_messages", force: :cascade do |t|
+    t.bigint "inquiry_id", null: false
+    t.string "sender_type", null: false
+    t.bigint "admin_user_id"
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.index ["admin_user_id"], name: "index_inquiry_messages_on_admin_user_id"
+    t.index ["inquiry_id"], name: "index_inquiry_messages_on_inquiry_id"
+  end
+
+  create_table "inquiry_notes", force: :cascade do |t|
+    t.bigint "inquiry_id", null: false
+    t.bigint "admin_user_id", null: false
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.index ["admin_user_id"], name: "index_inquiry_notes_on_admin_user_id"
+    t.index ["inquiry_id"], name: "index_inquiry_notes_on_inquiry_id"
   end
 
   create_table "news_articles", force: :cascade do |t|
@@ -140,6 +214,46 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_154716) do
     t.index ["user_id"], name: "index_programs_on_user_id"
   end
 
+  create_table "refund_events", force: :cascade do |t|
+    t.bigint "refund_request_id", null: false
+    t.string "actor_type", null: false
+    t.bigint "actor_id"
+    t.string "action", null: false
+    t.jsonb "data", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.index ["refund_request_id", "created_at"], name: "index_refund_events_on_refund_request_id_and_created_at"
+    t.index ["refund_request_id"], name: "index_refund_events_on_refund_request_id"
+  end
+
+  create_table "refund_requests", force: :cascade do |t|
+    t.bigint "demo_program_access_id", null: false
+    t.bigint "buyer_id", null: false
+    t.bigint "seller_id"
+    t.string "status", null: false
+    t.text "reason", null: false
+    t.datetime "requested_at", null: false
+    t.datetime "seller_deadline_at", null: false
+    t.boolean "exception", default: false, null: false
+    t.text "exception_reason"
+    t.bigint "exception_by_id"
+    t.text "seller_opinion"
+    t.datetime "seller_responded_at"
+    t.string "decision"
+    t.text "decision_reason"
+    t.bigint "decided_by_id"
+    t.datetime "decided_at"
+    t.datetime "refunded_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["buyer_id"], name: "index_refund_requests_on_buyer_id"
+    t.index ["decided_by_id"], name: "index_refund_requests_on_decided_by_id"
+    t.index ["demo_program_access_id"], name: "index_refund_requests_on_demo_program_access_id", unique: true
+    t.index ["exception_by_id"], name: "index_refund_requests_on_exception_by_id"
+    t.index ["requested_at"], name: "index_refund_requests_on_requested_at"
+    t.index ["seller_id"], name: "index_refund_requests_on_seller_id"
+    t.index ["status", "requested_at"], name: "index_refund_requests_on_status_and_requested_at"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "ip_address"
@@ -147,6 +261,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_154716) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
+  create_table "training_log_exercises", force: :cascade do |t|
+    t.bigint "training_log_id", null: false
+    t.integer "position", null: false
+    t.string "exercise_key", null: false
+    t.string "exercise_name", null: false
+    t.jsonb "sets", default: [], null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["exercise_name"], name: "index_training_log_exercises_on_exercise_name"
+    t.index ["training_log_id"], name: "index_training_log_exercises_on_training_log_id"
+  end
+
+  create_table "training_logs", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.bigint "demo_program_access_id", null: false
+    t.date "trained_on", null: false
+    t.string "note"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["demo_program_access_id"], name: "index_training_logs_on_demo_program_access_id"
+    t.index ["user_id", "trained_on"], name: "index_training_logs_on_user_id_and_trained_on"
+    t.index ["user_id"], name: "index_training_logs_on_user_id"
   end
 
   create_table "users", force: :cascade do |t|
@@ -167,12 +305,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_154716) do
   add_foreign_key "account_suspensions", "users"
   add_foreign_key "admin_audit_logs", "admin_users"
   add_foreign_key "admin_sessions", "admin_users", on_delete: :cascade
+  add_foreign_key "demo_program_accesses", "programs", on_delete: :nullify
+  add_foreign_key "demo_program_accesses", "users", column: "seller_id", on_delete: :nullify
+  add_foreign_key "demo_program_accesses", "users", on_delete: :cascade
   add_foreign_key "favorites", "programs", on_delete: :cascade
   add_foreign_key "favorites", "users", on_delete: :cascade
+  add_foreign_key "inquiries", "admin_users", column: "assigned_admin_id"
+  add_foreign_key "inquiries", "users"
+  add_foreign_key "inquiries", "users", column: "matched_user_id"
+  add_foreign_key "inquiry_events", "inquiries"
+  add_foreign_key "inquiry_messages", "admin_users"
+  add_foreign_key "inquiry_messages", "inquiries"
+  add_foreign_key "inquiry_notes", "admin_users"
+  add_foreign_key "inquiry_notes", "inquiries"
   add_foreign_key "news_articles", "admin_users", column: "created_by_id"
   add_foreign_key "news_articles", "admin_users", column: "updated_by_id"
   add_foreign_key "program_days", "programs", on_delete: :cascade
   add_foreign_key "program_exercises", "program_days", on_delete: :cascade
   add_foreign_key "programs", "users"
+  add_foreign_key "refund_events", "refund_requests"
+  add_foreign_key "refund_requests", "admin_users", column: "decided_by_id"
+  add_foreign_key "refund_requests", "admin_users", column: "exception_by_id"
+  add_foreign_key "refund_requests", "demo_program_accesses"
+  add_foreign_key "refund_requests", "users", column: "buyer_id"
+  add_foreign_key "refund_requests", "users", column: "seller_id", on_delete: :nullify
   add_foreign_key "sessions", "users"
+  add_foreign_key "training_log_exercises", "training_logs", on_delete: :cascade
+  add_foreign_key "training_logs", "demo_program_accesses"
+  add_foreign_key "training_logs", "users", on_delete: :cascade
 end

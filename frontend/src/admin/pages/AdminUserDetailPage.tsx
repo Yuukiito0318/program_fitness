@@ -99,7 +99,15 @@ export function AdminUserDetailPage() {
               {user.programs.total}件（公開中 {user.programs.published} / 下書き {user.programs.draft}）
             </dd>
           </dl>
-          <p className="hint">購入・販売履歴、レビュー、通報状況は各機能の実装後に表示します。</p>
+          <div className="button-row">
+            <Link className="button secondary small" to={`/admin/orders?buyer_id=${user.id}`}>
+              購入履歴（デモ注文）
+            </Link>
+            <Link className="button secondary small" to={`/admin/orders?seller_id=${user.id}`}>
+              販売履歴（デモ注文）
+            </Link>
+          </div>
+          <p className="hint">レビュー、通報状況は各機能の実装後に表示します。</p>
         </section>
       </div>
 

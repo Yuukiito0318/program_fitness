@@ -9,7 +9,31 @@ ja:
       account_suspension: アカウント停止
       admin_user: 運営者
       news_article: ニュース
+      inquiry: お問い合わせ
+      training_log: トレーニングメモ
+      demo_program_access: 開発用デモアクセス
+      refund_request: 返金申請
     attributes:
+      refund_request:
+        reason: 返金理由
+        exception_reason: 例外として受け付ける理由
+        seller_opinion: 販売者の意見・対応内容
+        decision: 判断
+        decision_reason: 判断理由
+      training_log:
+        trained_on: トレーニング日
+        note: メモ
+        exercises: 種目
+      inquiry:
+        category: お問い合わせの種類
+        subject: 件名
+        status: 対応状況
+        contact_email: 連絡先メールアドレス
+        contact_name: お名前
+      inquiry_message:
+        body: お問い合わせ内容
+      inquiry_note:
+        body: 内部メモ
       news_article:
         title: タイトル
         body: 本文
@@ -80,6 +104,15 @@ ja:
           attributes:
             program:
               not_published: は公開されていません
+        training_log:
+          attributes:
+            trained_on:
+              in_future: は今日以前の日付を入力してください
+            exercises:
+              too_few: を1つ以上選んでください
+              too_many: は%{count}種目までです
+              duplicated: が重複しています
+              invalid: の入力内容を確認してください
         account_suspension:
           attributes:
             ends_at:

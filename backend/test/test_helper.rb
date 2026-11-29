@@ -5,8 +5,10 @@ require_relative "test_helpers/session_test_helper"
 
 module ActiveSupport
   class TestCase
-    # Run tests in parallel with specified workers
-    parallelize(workers: :number_of_processors, with: :threads)
+    # Tests run one at a time (no `parallelize`). Threaded parallel tests deadlocked on PostgreSQL while fixtures
+    # were being loaded, and travel_to (used for the 72-hour / 120-hour deadline tests) stubs the clock for the
+    # whole process, so it is not safe across threads. Process-based parallelism needs fork (not on Windows).
+    # The whole suite takes about 15 seconds serially.
 
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all

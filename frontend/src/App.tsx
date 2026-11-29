@@ -20,6 +20,18 @@ import { ProgramSearchPage } from './pages/programs/ProgramSearchPage'
 import { PublicProgramPage } from './pages/programs/PublicProgramPage'
 import { NewsDetailPage } from './pages/news/NewsDetailPage'
 import { NewsListPage } from './pages/news/NewsListPage'
+import { InquiryDetailPage } from './pages/inquiries/InquiryDetailPage'
+import { InquiryListPage } from './pages/inquiries/InquiryListPage'
+import { InquiryNewPage } from './pages/inquiries/InquiryNewPage'
+import { ContactPage } from './pages/inquiries/ContactPage'
+import { DemoCheckoutPage } from './demo/checkout/DemoCheckoutPage'
+import { TrainingLogEditorPage } from './pages/training/TrainingLogEditorPage'
+import { TrainingLogListPage } from './pages/training/TrainingLogListPage'
+import { PurchaseDetailPage } from './pages/purchases/PurchaseDetailPage'
+import { PurchaseListPage } from './pages/purchases/PurchaseListPage'
+import { RefundRequestPage } from './pages/purchases/RefundRequestPage'
+import { SalesRefundDetailPage } from './pages/sales/SalesRefundDetailPage'
+import { SalesRefundListPage } from './pages/sales/SalesRefundListPage'
 import './App.css'
 
 // Admin screens (/admin) live in src/admin and are split into their own bundle.
@@ -61,9 +73,31 @@ function App() {
         <Route path="my/programs/:id/edit" element={<RequireAuth><ProgramEditorPage /></RequireAuth>} />
         <Route path="my/favorites" element={<RequireAuth><FavoritesPage /></RequireAuth>} />
 
+        {/* Training logs (logged in, own records only; recording needs a recordable purchased program) */}
+        <Route path="training" element={<RequireAuth><TrainingLogListPage /></RequireAuth>} />
+        <Route path="training/new" element={<RequireAuth><TrainingLogEditorPage key="new" /></RequireAuth>} />
+        <Route path="training/:id/edit" element={<RequireAuth><TrainingLogEditorPage /></RequireAuth>} />
+
+        {/* Demo purchases and refund requests (logged in; demo: state only, no real refund) */}
+        <Route path="purchases" element={<RequireAuth><PurchaseListPage /></RequireAuth>} />
+        <Route path="purchases/:id" element={<RequireAuth><PurchaseDetailPage /></RequireAuth>} />
+        <Route path="purchases/:id/refund" element={<RequireAuth><RefundRequestPage /></RequireAuth>} />
+        {/* Seller side: refund requests for programs the user sold */}
+        <Route path="sales/refunds" element={<RequireAuth><SalesRefundListPage /></RequireAuth>} />
+        <Route path="sales/refunds/:id" element={<RequireAuth><SalesRefundDetailPage /></RequireAuth>} />
+
+        {/* Inquiries (logged in, own inquiries only) */}
+        <Route path="inquiries" element={<RequireAuth><InquiryListPage /></RequireAuth>} />
+        <Route path="inquiries/new" element={<RequireAuth><InquiryNewPage /></RequireAuth>} />
+        <Route path="inquiries/:id" element={<RequireAuth><InquiryDetailPage /></RequireAuth>} />
+        {/* Contact form without login (e.g. suspended users) */}
+        <Route path="contact" element={<ContactPage />} />
+
         {/* Public programs (published only; login not required) */}
         <Route path="programs" element={<ProgramSearchPage />} />
         <Route path="programs/:id" element={<PublicProgramPage />} />
+        {/* Checkout DEMO: no real payment, inputs are never sent or stored (src/demo/checkout) */}
+        <Route path="programs/:id/purchase-demo" element={<DemoCheckoutPage />} />
 
         {/* News (published only; login not required) */}
         <Route path="news" element={<NewsListPage />} />

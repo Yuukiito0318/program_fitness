@@ -1,0 +1,11 @@
+<p>program fitness をご利用いただきありがとうございます。<br>
+お問い合わせ（No.<%= @inquiry.id %>「<%= @inquiry.subject %>」）に運営から返信がありました。</p>
+
+<p><strong>運営からの返信</strong></p>
+<p style="white-space: pre-wrap;"><%= @reply %></p>
+
+<% if @guest %>
+<p>追加でお伝えしたいことがある場合は、受付番号（No.<%= @inquiry.id %>）を添えて、<a href="<%= @url %>">お問い合わせフォーム</a>からご連絡ください。</p>
+<% else %>
+<p>これまでのやりとりの確認と追加の返信は、<a href="<%= @url %>">お問い合わせ詳細ページ</a>（ログインが必要です）から行えます。</p>
+<% end %>

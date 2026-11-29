@@ -18,6 +18,14 @@ class User < ApplicationRecord
   has_many :favorites, dependent: :destroy
   has_many :favorite_programs, through: :favorites, source: :program
   has_many :account_suspensions, -> { order(created_at: :desc) }, dependent: :restrict_with_exception
+  has_many :inquiries, dependent: :restrict_with_exception
+  # Training logs first: they must be removed before the accesses they refer to.
+  has_many :training_logs, dependent: :destroy
+  has_many :demo_program_accesses, dependent: :destroy
+  # Refund requests are transaction records: never deleted with the user.
+  has_many :refund_requests, foreign_key: :buyer_id, inverse_of: :buyer, dependent: :restrict_with_exception
+  has_many :sales_refund_requests, class_name: "RefundRequest", foreign_key: :seller_id, inverse_of: :seller,
+                                   dependent: :nullify
 
   # Users whose account is currently suspended (停止中) / not suspended.
   scope :suspended, -> { where(id: AccountSuspension.in_effect.select(:user_id)) }

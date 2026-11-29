@@ -23,6 +23,8 @@ export function Layout() {
           </NavLink>
           {user ? (
             <>
+              <NavLink to="/training">トレーニング</NavLink>
+              <NavLink to="/purchases">購入履歴</NavLink>
               <NavLink to="/my/favorites">お気に入り</NavLink>
               <NavLink to="/my/programs">マイプログラム</NavLink>
               <NavLink to="/profile">マイページ</NavLink>
@@ -41,6 +43,11 @@ export function Layout() {
       <main className="page">
         <Outlet />
       </main>
+      <footer className="site-footer">
+        <Link to="/news">ニュース</Link>
+        <Link to="/programs">プログラムを探す</Link>
+        {user ? <Link to="/inquiries">お問い合わせ</Link> : <Link to="/contact">お問い合わせ</Link>}
+      </footer>
     </>
   )
 }

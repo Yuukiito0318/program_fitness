@@ -4,13 +4,24 @@ module Api
   module Admin
     class DashboardsController < BaseController
       def show
-        render json: {
+        json = {
           users: {
             total: User.count,
             suspended: User.suspended.count,
             new_last_7_days: User.where(created_at: 7.days.ago..).count
           }
         }
+        # Spec (対応待ち): 未対応問い合わせの件数 — only for operators who may handle inquiries.
+        if current_admin.inquiry_management_access?
+          json[:inquiries] = { open: Inquiry.open.count, in_progress: Inquiry.in_progress.count }
+        end
+        # Spec (対応待ち): 審査待ち返金の件数 — only for operators who may view refund requests.
+        if current_admin.can_view_refunds?
+          now = Time.current
+          json[:refunds] = { awaiting_operator: RefundRequest.awaiting_operator(now).count,
+                             awaiting_seller: RefundRequest.awaiting_seller(now).count }
+        end
+        render json: json
       end
     end
   end
