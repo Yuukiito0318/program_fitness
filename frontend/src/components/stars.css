@@ -1,0 +1,131 @@
+/* ---------- Review stars ---------- */
+.stars {
+  display: inline-flex;
+  gap: 1px;
+  color: var(--border);
+  font-size: 1rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.stars.large {
+  font-size: 1.5rem;
+}
+
+.stars .star.on {
+  color: #e0a400;
+}
+
+.star-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.star-input label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--border);
+  font-size: 1.75rem;
+  cursor: pointer;
+}
+
+.star-input label.on {
+  color: #e0a400;
+}
+
+.star-input input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.star-input label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.star-input.invalid {
+  outline: 1px solid var(--ng);
+  border-radius: 6px;
+}
+
+.star-input-value {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.review-wait {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.error-text {
+  color: var(--ng);
+}
+
+/* Review lists */
+.review-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.review-average {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.review-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-item {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.review-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+}
+
+.review-item-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -71,39 +71,96 @@ export function ProfilePage() {
       </section>
 
       <section className="card">
-        <h2>お問い合わせ</h2>
-        <p className="hint">運営へのお問い合わせと、これまでのお問い合わせ・返信を確認できます。</p>
-        <Link className="button secondary" to="/inquiries">
-          お問い合わせ一覧
-        </Link>
+        <h2>お問い合わせ・通報</h2>
+        <p className="hint">運営へのお問い合わせと、これまでのお問い合わせ・返信、通報した内容の対応状況を確認できます。</p>
+        <div className="button-row">
+          <Link className="button secondary" to="/inquiries">
+            お問い合わせ一覧
+          </Link>
+          <Link className="button secondary" to="/reports">
+            通報した内容
+          </Link>
+        </div>
       </section>
     </>
   )
 }
 
 // Spec: プロフィールで販売条件の確認状態を表示する。
-// Confirmed rule: 18歳以上かつトレーニング歴3年以上 + 本人確認. Display only (selling is not implemented).
+// Seller conditions: 18歳以上・トレーニング歴3年以上・メール確認済み（S2）・本人確認済み。
+// Identity verification is a DEMO (S1): development only, records only the time, no documents.
 function SellerRequirements({ user }: { user: CurrentUser }) {
+  const { setUser } = useAuth()
   const r = user.seller_requirements
+  const iv = r.identity_verification
+  const [result, setResult] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const toggleIdentity = async (verify: boolean) => {
+    setBusy(true)
+    try {
+      const data = verify
+        ? await api.post<{ message: string; user: CurrentUser }>('/api/my/identity_verification_demo')
+        : await api.delete<{ message: string; user: CurrentUser }>('/api/my/identity_verification_demo')
+      setUser(data.user)
+      setResult({ kind: 'success', message: data.message })
+    } catch (error) {
+      setResult({ kind: 'error', message: error instanceof ApiError ? error.message : '処理に失敗しました。' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const badge = (met: boolean, yes = '満たす', no = '満たさない') => (
+    <span className={met ? 'badge ok' : 'badge ng'}>{met ? yes : no}</span>
+  )
+
   return (
     <section className="card">
       <h2>販売条件の確認状態</h2>
       <div className="row">
         <span>{r.age.required}歳以上</span>
-        <span className={r.age.met ? 'badge ok' : 'badge ng'}>{r.age.met ? '満たす' : '満たさない'}</span>
+        {badge(r.age.met)}
       </div>
       <div className="row">
         <span>トレーニング歴{r.training_years.required}年以上</span>
-        <span className={r.training_years.met ? 'badge ok' : 'badge ng'}>
-          {r.training_years.met ? '満たす' : '満たさない'}
-        </span>
+        {badge(r.training_years.met)}
+      </div>
+      <div className="row">
+        <span>メールアドレスの確認</span>
+        {badge(r.email_verified.met, '確認済み', '未確認')}
       </div>
       <div className="row">
         <span>本人確認</span>
-        <span className="badge pending">未実施</span>
+        {iv.status === 'verified_demo' ? (
+          <span className="badge ok">確認済み（デモ）</span>
+        ) : iv.status === 'unverified' ? (
+          <span className="badge ng">未確認</span>
+        ) : (
+          <span className="badge pending">準備中</span>
+        )}
       </div>
+      {result && <p className={result.kind === 'error' ? 'error' : 'hint'}>{result.message}</p>}
+      {iv.demo_available ? (
+        <div className="alert alert-info">
+          <p>デモのため実際の本人確認は行われません。身分証などは不要です（確認した日時だけを記録します）。</p>
+          {iv.status === 'verified_demo' ? (
+            <button type="button" className="button secondary small" onClick={() => toggleIdentity(false)} disabled={busy}>
+              本人確認（デモ）を取り消す
+            </button>
+          ) : (
+            <button type="button" className="button small" onClick={() => toggleIdentity(true)} disabled={busy}>
+              本人確認を完了したことにする（デモ）
+            </button>
+          )}
+        </div>
+      ) : (
+        <p className="hint">プログラムの販売には本人確認が必要です。本人確認サービスは準備中のため、現在は販売を開始できません。</p>
+      )}
       <p className="hint">
-        プログラムの販売には本人確認が必要です。本人確認サービスは準備中のため、現在は販売を開始できません。
+        {r.ready_to_sell
+          ? '販売者の条件をすべて満たしています。マイプログラムのプレビューから販売を開始できます。'
+          : '販売を開始するには、上記の条件をすべて満たす必要があります。'}
       </p>
     </section>
   )

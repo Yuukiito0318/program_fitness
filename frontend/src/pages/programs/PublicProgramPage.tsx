@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router'
 import { Alert } from '../../components/Form'
 import { FavoriteButton } from '../../components/FavoriteButton'
 import { api, ApiError } from '../../lib/api'
+import { ReportButton } from '../../components/ReportButton'
+import { ProgramReviews } from './ProgramReviews'
 import {
   CATEGORY_LABELS,
   formatDateTime,
@@ -14,7 +16,8 @@ import {
 type State = { id: string; program?: PublicProgramDetail; error?: string }
 
 // 公開中プログラムの詳細（購入前）。仕様：内容、対象者、必要な器具、販売者情報、価格。
-// Per-exercise details (sets/reps/weight) are not shown before purchase; purchase is not implemented.
+// Per-exercise details (sets/reps/weight) are not shown before purchase. Only programs on sale reach this page
+// (others are 404), so the purchase demo link appears only for them. Purchases are demo orders (no real payment).
 export function PublicProgramPage() {
   const { id = '' } = useParams()
   const [state, setState] = useState<State | null>(null)
@@ -60,7 +63,7 @@ export function PublicProgramPage() {
           <Link className="button" to={`/programs/${p.id}/purchase-demo`}>
             購入手続きを体験する（デモ）
           </Link>
-          <p className="hint">購入機能は準備中です。デモでは実際の請求・決済は発生しません。</p>
+          <p className="hint">購入はデモ注文として体験できます（ログインが必要です）。実際の請求・決済は発生しません。</p>
         </div>
 
         <Section title="プログラムの内容" text={p.description} />
@@ -73,6 +76,7 @@ export function PublicProgramPage() {
           </p>
           <p className="hint">各種目のセット数・回数・重量は購入後に表示されます。</p>
         </section>
+        <ReportButton target={{ target_kind: 'program', program_id: p.id }} label="このプログラムを通報する" />
       </article>
 
       <section className="card">
@@ -85,7 +89,10 @@ export function PublicProgramPage() {
           <dt>自己紹介</dt>
           <dd className="pre-wrap">{p.creator.bio || <span className="muted">未設定</span>}</dd>
         </dl>
+        <ReportButton target={{ target_kind: 'user', context: 'program_seller', program_id: p.id }} label="この販売者を通報する" />
       </section>
+
+      <ProgramReviews programId={p.id} />
 
       {p.published_at && <p className="meta">公開 {formatDateTime(p.published_at)}</p>}
     </>

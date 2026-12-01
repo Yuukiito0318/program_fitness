@@ -15,6 +15,7 @@ import { VerifyEmailPage } from './pages/VerifyEmailPage'
 import { MyProgramsPage } from './pages/programs/MyProgramsPage'
 import { ProgramEditorPage } from './pages/programs/ProgramEditorPage'
 import { ProgramPreviewPage } from './pages/programs/ProgramPreviewPage'
+import { ProgramSaleConfirmPage } from './pages/programs/ProgramSaleConfirmPage'
 import { FavoritesPage } from './pages/programs/FavoritesPage'
 import { ProgramSearchPage } from './pages/programs/ProgramSearchPage'
 import { PublicProgramPage } from './pages/programs/PublicProgramPage'
@@ -32,6 +33,7 @@ import { PurchaseListPage } from './pages/purchases/PurchaseListPage'
 import { RefundRequestPage } from './pages/purchases/RefundRequestPage'
 import { SalesRefundDetailPage } from './pages/sales/SalesRefundDetailPage'
 import { SalesRefundListPage } from './pages/sales/SalesRefundListPage'
+import { MyReportsPage } from './pages/reports/MyReportsPage'
 import './App.css'
 
 // Admin screens (/admin) live in src/admin and are split into their own bundle.
@@ -71,6 +73,7 @@ function App() {
         <Route path="my/programs/new" element={<RequireAuth><ProgramEditorPage key="new" /></RequireAuth>} />
         <Route path="my/programs/:id" element={<RequireAuth><ProgramPreviewPage /></RequireAuth>} />
         <Route path="my/programs/:id/edit" element={<RequireAuth><ProgramEditorPage /></RequireAuth>} />
+        <Route path="my/programs/:id/sale" element={<RequireAuth><ProgramSaleConfirmPage /></RequireAuth>} />
         <Route path="my/favorites" element={<RequireAuth><FavoritesPage /></RequireAuth>} />
 
         {/* Training logs (logged in, own records only; recording needs a recordable purchased program) */}
@@ -86,6 +89,9 @@ function App() {
         <Route path="sales/refunds" element={<RequireAuth><SalesRefundListPage /></RequireAuth>} />
         <Route path="sales/refunds/:id" element={<RequireAuth><SalesRefundDetailPage /></RequireAuth>} />
 
+        {/* Reports the user made (status only) */}
+        <Route path="reports" element={<RequireAuth><MyReportsPage /></RequireAuth>} />
+
         {/* Inquiries (logged in, own inquiries only) */}
         <Route path="inquiries" element={<RequireAuth><InquiryListPage /></RequireAuth>} />
         <Route path="inquiries/new" element={<RequireAuth><InquiryNewPage /></RequireAuth>} />
@@ -96,8 +102,9 @@ function App() {
         {/* Public programs (published only; login not required) */}
         <Route path="programs" element={<ProgramSearchPage />} />
         <Route path="programs/:id" element={<PublicProgramPage />} />
-        {/* Checkout DEMO: no real payment, inputs are never sent or stored (src/demo/checkout) */}
-        <Route path="programs/:id/purchase-demo" element={<DemoCheckoutPage />} />
+        {/* Checkout DEMO (login required): no real payment; inputs are never sent or stored. On completion only the
+            program id and payment method are sent to create a demo order (development only). See src/demo/checkout */}
+        <Route path="programs/:id/purchase-demo" element={<RequireAuth><DemoCheckoutPage /></RequireAuth>} />
 
         {/* News (published only; login not required) */}
         <Route path="news" element={<NewsListPage />} />

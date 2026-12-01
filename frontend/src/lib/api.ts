@@ -11,11 +11,14 @@ export type FieldErrors = Record<string, string[]>
 export class ApiError extends Error {
   readonly status: number
   readonly fieldErrors: FieldErrors
+  /** The JSON error body as returned by the server (e.g. { error, code }). */
+  readonly payload: Record<string, unknown>
 
-  constructor(status: number, message: string, fieldErrors: FieldErrors = {}) {
+  constructor(status: number, message: string, fieldErrors: FieldErrors = {}, payload: Record<string, unknown> = {}) {
     super(message)
     this.status = status
     this.fieldErrors = fieldErrors
+    this.payload = payload
   }
 }
 
@@ -49,7 +52,7 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
     const message =
       payload.error ??
       (payload.errors ? '入力内容を確認してください。' : `エラーが発生しました（${response.status}）`)
-    throw new ApiError(response.status, message, payload.errors ?? {})
+    throw new ApiError(response.status, message, payload.errors ?? {}, (data ?? {}) as Record<string, unknown>)
   }
   return data as T
 }

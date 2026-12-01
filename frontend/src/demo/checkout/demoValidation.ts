@@ -1,4 +1,5 @@
 // Client-side checks for the checkout DEMO. Nothing here talks to a server or a payment service.
+// (Bank account validation was removed together with the old in-demo refund screens.)
 
 /** Test card numbers accepted by the demo (well-known public test numbers, not real cards). */
 export const DEMO_CARDS = {
@@ -74,36 +75,11 @@ export function validateCard(form: CardForm, now = new Date()): CardErrors {
   return errors
 }
 
-export type BankForm = { bankName: string; branchName: string; accountType: string; accountNumber: string; accountHolder: string }
-export type BankErrors = Partial<Record<keyof BankForm | 'reason', string>>
-
-export function validateRefund(reason: string, bank: BankForm | null): BankErrors {
-  const errors: BankErrors = {}
-  if (!reason.trim()) errors.reason = '返金を申請する理由を入力してください'
-  else if (reason.length > 1000) errors.reason = '理由は1000文字以内で入力してください'
-  if (!bank) return errors
-
-  if (!bank.bankName.trim()) errors.bankName = '銀行名を入力してください'
-  if (!bank.branchName.trim()) errors.branchName = '支店名を入力してください'
-  if (!bank.accountType) errors.accountType = '口座種別を選択してください'
-  if (!bank.accountNumber) errors.accountNumber = '口座番号を入力してください'
-  else if (!/^\d{7}$/.test(bank.accountNumber)) errors.accountNumber = '口座番号は7桁の数字で入力してください'
-  if (!bank.accountHolder.trim()) errors.accountHolder = '口座名義を入力してください'
-  else if (!/^[ァ-ヶー　 ・（）()．.]+$/.test(bank.accountHolder.trim()))
-    errors.accountHolder = '口座名義は全角カタカナで入力してください'
-  return errors
-}
-
-/** Random digits for demo numbers (order / payment numbers). Not stored anywhere. */
+/** Random digits for the konbini demo payment / confirmation numbers. Not stored anywhere. */
 export function randomDigits(length: number): string {
   const values = new Uint32Array(length)
   crypto.getRandomValues(values)
   return Array.from(values, (v) => String(v % 10)).join('')
-}
-
-export function demoOrderNumber(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `DEMO-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${randomDigits(4)}`
 }
 
 /** Spec (追補): 運営手数料 8%（1円未満切り捨て）、残りが販売者の売上分（決済手数料控除前）. */
@@ -116,6 +92,7 @@ export function feeBreakdown(price: number) {
  * Provisional rule (docs 追補 4章): konbini payment is selectable for programs priced 1,000 JPY or more.
  * This is program fitness's own provisional rule until the Stripe Connect contract terms are confirmed —
  * it is NOT a minimum amount set by Stripe, and must not be displayed as one.
+ * Must equal DemoProgramAccess::KONBINI_MIN_PRICE on the server (backend test demo_orders_test.rb checks it).
  */
 export const DEMO_KONBINI_MIN_PRICE = 1000
 

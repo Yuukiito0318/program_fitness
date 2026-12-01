@@ -216,10 +216,6 @@
   margin-top: 0;
 }
 
-.demo-actions.inline {
-  margin: 12px 0 0;
-}
-
 @media (max-width: 480px) {
   .demo-actions {
     flex-direction: column-reverse;
@@ -494,6 +490,23 @@
 }
 
 /* ---- Buyer / seller view tabs ---- */
+.demo-link-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.demo-link-grid .button {
+  margin-top: 0;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .demo-link-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .view-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -673,75 +686,5 @@
 .seller-order dd .hint {
   display: block;
   margin: 2px 0 0;
-}
-
-/* ---- Refund ---- */
-.demo-bank-note {
-  margin: 0 0 12px;
-  padding: 10px 12px;
-  border-left: 4px solid var(--accent);
-  border-radius: 6px;
-  background: var(--bg);
-  font-size: 0.875rem;
-  line-height: 1.7;
-}
-
-.demo-bank-note strong {
-  display: block;
-}
-
-.demo-bank .button.small {
-  margin: 0 0 12px;
-}
-
-.demo-bank .field {
-  margin-bottom: 4px;
-}
-
-.demo-timeline {
-  margin: 16px 0 8px;
-  padding: 0;
-  list-style: none;
-  counter-reset: tl;
-}
-
-.demo-timeline li {
-  position: relative;
-  padding: 0 0 12px 34px;
-  counter-increment: tl;
-  font-size: 0.9375rem;
-}
-
-.demo-timeline li::before {
-  content: counter(tl);
-  position: absolute;
-  left: 0;
-  top: 0;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  border: 2px solid var(--border);
-  background: var(--surface);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.demo-timeline li:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  left: 11px;
-  top: 26px;
-  bottom: 2px;
-  width: 2px;
-  background: var(--border);
-}
-
-.demo-timeline.status li.done::before {
-  content: '✓';
-  border-color: var(--ok);
-  background: var(--ok);
-  color: #fff;
 }
 

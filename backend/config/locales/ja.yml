@@ -13,7 +13,18 @@ ja:
       training_log: トレーニングメモ
       demo_program_access: 開発用デモアクセス
       refund_request: 返金申請
+      review: レビュー
+      report: 通報
     attributes:
+      report:
+        target_kind: 通報の対象
+        reason_category: 理由の種類
+        detail: 詳細
+        source_url: 転載先のURL
+      review:
+        rating: 星の評価
+        body: レビュー本文
+        removal_reason: 削除理由
       refund_request:
         reason: 返金理由
         exception_reason: 例外として受け付ける理由

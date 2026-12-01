@@ -8,7 +8,7 @@ import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import { ORDER_VIEWING_LABELS, type AdminOrderListResponse } from '../types'
 
-const KEYS = ['order_number', 'program', 'buyer', 'seller', 'buyer_id', 'seller_id', 'purchased_from', 'purchased_to', 'payment_method', 'refund'] as const
+const KEYS = ['order_number', 'program', 'program_id', 'buyer', 'seller', 'buyer_id', 'seller_id', 'purchased_from', 'purchased_to', 'payment_method', 'refund'] as const
 type Filters = Record<(typeof KEYS)[number], string>
 const readFilters = (p: URLSearchParams) => Object.fromEntries(KEYS.map((k) => [k, p.get(k) ?? ''])) as Filters
 type Result = { key: string; data?: AdminOrderListResponse; error?: string }
@@ -39,7 +39,7 @@ export function AdminOrderListPage() {
     e.preventDefault()
     apply(form)
   }
-  const clearUserId = (k: 'buyer_id' | 'seller_id') => {
+  const clearUserId = (k: 'buyer_id' | 'seller_id' | 'program_id') => {
     const next = { ...readFilters(params), [k]: '' }
     setForm(next)
     apply(next)
@@ -47,17 +47,24 @@ export function AdminOrderListPage() {
 
   const showEmail = admin?.personal_info_access ?? false
   const data = result?.data
-  const userLabel = showEmail ? 'ニックネーム・メール' : 'ニックネーム'
+  const userLabel = showEmail ? 'ニックネーム・メール・#ID' : 'ニックネーム・#ID'
   const buyerId = params.get('buyer_id')
   const sellerId = params.get('seller_id')
+  const programId = params.get('program_id')
 
   return (
     <>
       <h1>購入・販売履歴（デモ注文）</h1>
       <p className="hint">デモ注文です。実際の決済は行われていません。閲覧専用で、注文の変更・取消・返金はできません。金額は販売価格だけを表示します。</p>
 
-      {(buyerId || sellerId) && (
+      {(buyerId || sellerId || programId) && (
         <div className="alert alert-info">
+          {programId && (
+            <p>
+              プログラム #{programId} の注文で絞り込み中{' '}
+              <button type="button" className="link-button" onClick={() => clearUserId('program_id')}>解除</button>
+            </p>
+          )}
           {buyerId && (
             <p>
               購入者 #{buyerId} の購入履歴で絞り込み中{' '}

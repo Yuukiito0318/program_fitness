@@ -4,6 +4,7 @@ import { Alert } from '../../components/Form'
 import { api, ApiError } from '../../lib/api'
 import { formatDateTime, formatPrice } from '../../types/program'
 import { REFUND_STATUS_BADGE, remainingText, type Purchase } from '../../types/refund'
+import { formatMonthDay } from '../../types/review'
 import './refund.css'
 
 // 購入履歴（購入日・金額・支払い方法・状況。返金申請の状況と申請期限）
@@ -29,7 +30,12 @@ export function PurchaseListPage() {
       {purchases?.length === 0 && (
         <section className="card">
           <p>購入したプログラムはまだありません。</p>
-          <p className="hint">購入機能は準備中です。開発環境では README の手順でデモ購入を作成できます。</p>
+          <p className="hint">
+            プログラムの詳細ページの「購入手続きを体験する（デモ）」から、デモ注文として購入できます（開発環境のみ。実際の決済は行われません）。
+          </p>
+          <Link className="button secondary" to="/programs">
+            プログラムを探す
+          </Link>
         </section>
       )}
       <ul className="program-list">
@@ -53,10 +59,23 @@ export function PurchaseListPage() {
               <dt>閲覧</dt>
               <dd>
                 <span className={p.viewable ? 'badge ok' : 'badge ng'}>{p.viewable ? '閲覧できます' : '閲覧できません'}</span>
+                {p.view_blocked_reason && <div className="hint">{p.view_blocked_reason}</div>}
               </dd>
               <dt>返金申請</dt>
               <dd>
                 <RefundSummary purchase={p} />
+              </dd>
+              <dt>レビュー</dt>
+              <dd>
+                {p.review.posted ? (
+                  <Link to={`/purchases/${p.id}#review`}>投稿済み（編集・削除）</Link>
+                ) : p.review.can_post ? (
+                  <Link to={`/purchases/${p.id}#review`}>レビューを書く</Link>
+                ) : p.review.code === 'not_yet' ? (
+                  <span className="muted">{formatMonthDay(p.review.available_on)}から投稿できます</span>
+                ) : (
+                  <span className="muted">{p.review.message}</span>
+                )}
               </dd>
             </dl>
             <div className="button-row">

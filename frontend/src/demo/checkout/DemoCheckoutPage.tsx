@@ -5,35 +5,38 @@ import { Alert } from '../../components/Form'
 import { api, ApiError } from '../../lib/api'
 import type { PublicProgramDetail } from '../../types/program'
 import { DemoNotice, DemoStepper } from './DemoNotice'
-import { DEMO_KONBINI_MIN_PRICE, demoOrderNumber, randomDigits } from './demoValidation'
+import { createDemoOrder, refusalFrom, type DemoOrderSave } from './demoOrderApi'
+import { DEMO_KONBINI_MIN_PRICE, randomDigits } from './demoValidation'
 import { CardStep } from './steps/CardStep'
 import { CompleteStep } from './steps/CompleteStep'
 import { ConfirmStep } from './steps/ConfirmStep'
 import { KonbiniStep } from './steps/KonbiniStep'
 import { MethodStep } from './steps/MethodStep'
-import { RefundDoneStep } from './steps/RefundDoneStep'
-import { RefundStep } from './steps/RefundStep'
 import type { DemoMethod, DemoOrder, KonbiniStoreId } from './types'
 import './demo-checkout.css'
 
-type Step = 'confirm' | 'method' | 'card' | 'konbini' | 'complete' | 'refund' | 'refund_done'
+type Step = 'confirm' | 'method' | 'card' | 'konbini' | 'complete'
 type Loaded = { id: string; program?: PublicProgramDetail; error?: string }
 
-const STEPPER: Record<Step, 0 | 1 | 2 | 3> = {
-  confirm: 0, method: 1, card: 2, konbini: 2, complete: 3, refund: 3, refund_done: 3,
-}
+const STEPPER: Record<Step, 0 | 1 | 2 | 3> = { confirm: 0, method: 1, card: 2, konbini: 2, complete: 3 }
 
 /**
- * Checkout DEMO (/programs/:id/purchase-demo). No real payment.
+ * Checkout DEMO (/programs/:id/purchase-demo). Login required. No real payment, no external service.
  *
  * Safety:
- * - The only server request is reading the public program (GET /api/programs/:id). Card / bank inputs are
- *   never sent to Rails or any external service (no Stripe, no API keys).
- * - Inputs live in React state inside each step component only: not in the URL, cookies, localStorage,
- *   or sessionStorage. Card details are cleared before the completion screen; everything is discarded
- *   when leaving or reloading the page.
- * - The demo order (number DEMO-…) exists only in memory and is never saved, so it cannot mix with real
- *   purchase / sales / refund data.
+ * - Server requests: reading the public program (GET /api/programs/:id), and — when the purchase completes —
+ *   creating the demo order (POST /api/my/demo_orders) with ONLY the program id and the payment method label
+ *   ("card" / "konbini"). The server decides the price and the purchase time, and creates the order only in
+ *   development / test (404 elsewhere). See demoOrderApi.ts.
+ * - Card number, expiry, security code, card holder and any other input stay in React state inside each step
+ *   component only: never sent to Rails or any external service, and never put in the URL, cookies,
+ *   localStorage or sessionStorage. Card details are cleared before the completion screen; everything is
+ *   discarded when leaving or reloading the page.
+ * - Card: the demo order is created when "pay" succeeds. Konbini: issuing the payment number does NOT create an
+ *   order (unpaid = not purchased); it is created when the store payment is simulated. The awaiting-payment
+ *   state exists only in this screen and disappears on reload.
+ * - The old in-demo refund screens (with bank account fields) were removed; refunds are requested from the
+ *   purchase history (refund request demo), which never asks for bank details.
  */
 export function DemoCheckoutPage() {
   const { id = '' } = useParams()
@@ -43,6 +46,7 @@ export function DemoCheckoutPage() {
   const [step, setStep] = useState<Step>('confirm')
   const [method, setMethod] = useState<DemoMethod | null>(null)
   const [order, setOrder] = useState<DemoOrder | null>(null)
+  const [save, setSave] = useState<DemoOrderSave>({ status: 'idle' })
 
   useEffect(() => {
     api
@@ -73,22 +77,38 @@ export function DemoCheckoutPage() {
   const restart = () => {
     setOrder(null)
     setMethod(null)
+    setSave({ status: 'idle' })
     setStep('confirm')
+  }
+
+  // Sends only the program id and the payment method. The order number / purchase time come from the server.
+  const saveOrder = async (m: DemoMethod) => {
+    setSave({ status: 'saving' })
+    try {
+      const saved = await createDemoOrder(program.id, m)
+      setSave({ status: 'saved', order: saved })
+      setOrder((prev) => prev && { ...prev, number: saved.order_number, paidAt: new Date(saved.purchased_at) })
+    } catch (e) {
+      setSave({ status: 'refused', refusal: refusalFrom(e) })
+    }
   }
 
   const completeCard = () => {
     const now = new Date()
-    setOrder({ number: demoOrderNumber(now), method: 'card', status: 'card_paid', createdAt: now, paidAt: now })
+    setOrder({ number: null, method: 'card', status: 'card_paid', createdAt: now, paidAt: now })
     setStep('complete')
+    void saveOrder('card')
   }
 
+  // Konbini: issuing the payment number creates no order (unpaid = not purchased).
   const issueKonbini = (storeId: KonbiniStoreId) => {
     const now = new Date()
     const deadline = new Date(now)
     deadline.setDate(deadline.getDate() + 3)
     deadline.setHours(23, 59, 0, 0)
+    setSave({ status: 'idle' })
     setOrder({
-      number: demoOrderNumber(now),
+      number: null,
       method: 'konbini',
       status: 'awaiting_payment',
       createdAt: now,
@@ -103,9 +123,11 @@ export function DemoCheckoutPage() {
     setStep('complete')
   }
 
+  // The simulated store payment completes the purchase: the demo order is created now.
   const simulateKonbiniPayment = () => {
     if (!order) return
     setOrder({ ...order, status: 'konbini_paid', paidAt: new Date() })
+    void saveOrder('konbini')
   }
 
   return (
@@ -125,7 +147,7 @@ export function DemoCheckoutPage() {
           initial={method}
           onBack={() => setStep('confirm')}
           onNext={(m) => {
-            // Provisional rule: konbini only for 1,000 JPY or more (also enforced in MethodStep).
+            // Provisional rule: konbini only for 1,000 JPY or more (also enforced in MethodStep and on the server).
             if (m === 'konbini' && program.price! < DEMO_KONBINI_MIN_PRICE) return
             setMethod(m)
             setStep(m === 'card' ? 'card' : 'konbini')
@@ -135,19 +157,7 @@ export function DemoCheckoutPage() {
       {step === 'card' && <CardStep price={program.price} onBack={() => setStep('method')} onPaid={completeCard} />}
       {step === 'konbini' && <KonbiniStep price={program.price} onBack={() => setStep('method')} onIssue={issueKonbini} />}
       {step === 'complete' && order && (
-        <CompleteStep
-          program={program}
-          order={order}
-          onSimulateKonbiniPayment={simulateKonbiniPayment}
-          onRefund={() => setStep('refund')}
-          onRestart={restart}
-        />
-      )}
-      {step === 'refund' && order && (
-        <RefundStep program={program} order={order} onBack={() => setStep('complete')} onSubmitted={() => setStep('refund_done')} />
-      )}
-      {step === 'refund_done' && order && (
-        <RefundDoneStep order={order} onBackToOrder={() => setStep('complete')} onRestart={restart} />
+        <CompleteStep program={program} order={order} save={save} onSimulateKonbiniPayment={simulateKonbiniPayment} onRestart={restart} />
       )}
     </div>
   )

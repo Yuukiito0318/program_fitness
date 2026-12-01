@@ -7,11 +7,12 @@ import {
   formatDateTime,
   formatDuration,
   formatPrice,
+  STATUS_BADGE,
   STATUS_LABELS,
   type ProgramSummary,
 } from '../../types/program'
 
-// 自分のプログラム一覧（現在は下書きのみ。販売中プログラムの公開一覧は販売機能と一緒に作る）
+// 自分のプログラム一覧（下書き・販売中・販売停止中と購入者の数。操作はプレビュー画面から）
 export function MyProgramsPage() {
   const location = useLocation()
   const flash = (location.state as { flash?: string } | null)?.flash
@@ -51,9 +52,7 @@ export function MyProgramsPage() {
           <li key={p.id} className="card program-card">
             <Link to={`/my/programs/${p.id}`} className="program-card-link">
               <div className="program-card-head">
-                <span className={p.status === 'published' ? 'badge ok' : 'badge pending'}>
-                  {STATUS_LABELS[p.status]}
-                </span>
+                <span className={STATUS_BADGE[p.status]}>{STATUS_LABELS[p.status]}</span>
                 <span className="program-card-title">{p.title}</span>
               </div>
               <div className="tags">
@@ -65,8 +64,15 @@ export function MyProgramsPage() {
               </div>
               <p className="meta">
                 {p.days_count}日・{p.exercises_count}種目
-                {formatPrice(p.price) && ` ・ ${formatPrice(p.price)}`} ・ 更新 {formatDateTime(p.updated_at)}
+                {formatPrice(p.price) && ` ・ ${formatPrice(p.price)}`} ・ 購入者 {p.buyers_count}人 ・ 更新 {formatDateTime(p.updated_at)}
               </p>
+              {p.admin_suspension ? (
+                <p className="hint admin-suspension-line">
+                  運営により停止中（{formatDateTime(p.admin_suspension.suspended_at)}）：{p.admin_suspension.reason}
+                </p>
+              ) : (
+                p.return_to_draft_blocked_reason && <p className="hint">{p.return_to_draft_blocked_reason}</p>
+              )}
             </Link>
           </li>
         ))}

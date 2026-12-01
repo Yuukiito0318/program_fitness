@@ -4,8 +4,9 @@
 # GET /api/admin/orders      一覧・検索（20件ずつ。購入完了日時の新しい順）
 #   order_number   注文番号（部分一致）
 #   program        プログラム名（購入時点の内容 snapshot から。部分一致）
-#   buyer / seller ニックネーム（部分一致。個人情報の閲覧権限がある運営者はメールアドレスも）— ユーザー管理と同じ基準
+#   buyer / seller ニックネーム（部分一致。個人情報の閲覧権限がある運営者はメールアドレスも）、またはユーザーID（"12" / "#12"）— ユーザー管理と同じ基準
 #   buyer_id / seller_id  ユーザーID（完全一致。運営のユーザー詳細からの導線用）
+#   program_id     プログラムID（完全一致。商品管理の詳細からの導線用）
 #   purchased_from / purchased_to  購入完了日（YYYY-MM-DD）
 #   payment_method card / konbini（デモの表示ラベル）
 #   refund         none（申請なし） / seller_reviewing / operator_reviewing / rejected / refunded
@@ -25,7 +26,7 @@ module Api
         orders = filtered_orders
         total = orders.count
         page = [ params[:page].to_i, 1 ].max
-        records = orders.includes(:user, :seller, :refund_request)
+        records = orders.includes(:user, :seller, :refund_request, :program)
                         .order(purchased_at: :desc, id: :desc)
                         .offset((page - 1) * PER_PAGE).limit(PER_PAGE)
         now = Time.current
@@ -54,6 +55,7 @@ module Api
           end
           scope = scope.where(user_id: matching_user_ids(params[:buyer])) if params[:buyer].present?
           scope = scope.where(seller_id: matching_user_ids(params[:seller])) if params[:seller].present?
+          scope = scope.where(program_id: params[:program_id].to_i) if params[:program_id].present?
           scope = scope.where(user_id: params[:buyer_id].to_i) if params[:buyer_id].present?
           scope = scope.where(seller_id: params[:seller_id].to_i) if params[:seller_id].present?
           if (from = parse_date(params[:purchased_from]))
@@ -82,15 +84,15 @@ module Api
           scope.where(id: requests.select(:demo_program_access_id))
         end
 
-        # Same rule as user management: nickname (partial); email (partial) only with personal_info_access.
+        # Same rule as user management: nickname (partial); email (partial) only with personal_info_access;
+        # user ID ("12" or "#12"), the same as the refund review list.
         def matching_user_ids(raw)
-          pattern = "%#{User.sanitize_sql_like(raw.to_s.strip.first(100))}%"
-          users = if current_admin.personal_info_access?
-            User.where("users.nickname ILIKE :p OR users.email_address ILIKE :p", p: pattern)
-          else
-            User.where("users.nickname ILIKE :p", p: pattern)
-          end
-          users.select(:id)
+          q = raw.to_s.strip.first(100)
+          conditions = [ "users.nickname ILIKE :p" ]
+          conditions << "users.email_address ILIKE :p" if current_admin.personal_info_access?
+          id = q[/\A#?(\d+)\z/, 1]&.to_i
+          conditions << "users.id = :id" if id
+          User.where(conditions.join(" OR "), p: "%#{User.sanitize_sql_like(q)}%", id: id).select(:id)
         end
 
         def parse_date(value)
@@ -110,9 +112,11 @@ module Api
         # Viewing state from the existing model rules (no new rule here).
         def viewing_state(order)
           return "revoked" if order.revoked_at
-          return "viewable" unless order.view_blocked_by_refund?
+          return "blocked_refunded" if order.refund_request&.refunded?
+          return "blocked_admin_suspended" if order.program_admin_suspended?
+          return "blocked_refund_review" if order.view_blocked_by_refund?
 
-          order.refund_request.refunded? ? "blocked_refunded" : "blocked_refund_review"
+          "viewable"
         end
 
         def refund_json(order, now)

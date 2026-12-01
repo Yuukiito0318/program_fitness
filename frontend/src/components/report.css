@@ -1,0 +1,56 @@
+/* ---------- Report (通報) button and form ---------- */
+.report {
+  margin-top: 8px;
+}
+
+/* Quiet, clearly separate from primary actions (purchase, favorite) so it is not pressed by mistake. */
+.report-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.report-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.report-form {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.report-form-title {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+
+.report-form .button-row .button {
+  margin-top: 0;
+}
+
+.report-done {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ok-bg);
+  color: var(--ok);
+  font-size: 0.875rem;
+}
+
+.report-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}

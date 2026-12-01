@@ -2,7 +2,8 @@
 #
 # - Private to the user: every query in the API is scoped to current_user.training_logs.
 # - Recording requires an access owned by the user that is still recordable (DemoProgramAccess#recordable?).
-#   Real purchases / payment / refund states are not implemented (see DemoProgramAccess).
+#   Purchases are demo orders (DemoProgramAccess): not recordable while a refund is under review or after it is
+#   refunded. Real purchases / payments are not implemented.
 # - Exercises refer to the access snapshot, never to the live program, so the purchased content is unchanged.
 # - No card, bank account, or demo checkout data is stored.
 class TrainingLog < ApplicationRecord

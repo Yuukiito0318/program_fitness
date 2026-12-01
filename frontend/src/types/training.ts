@@ -14,7 +14,7 @@ export type TrainingProgram = {
   access_id: number
   title: string
   recordable: boolean
-  /** Purchases are not implemented: "dev_demo" = development-only stand-in, not a real purchase. */
+  /** "dev_demo" = a demo order (development / test only), not a real purchase. Real purchases are not implemented. */
   access_kind: 'dev_demo'
   granted_at: string
   days?: { name: string; exercises: SnapshotExercise[] }[]

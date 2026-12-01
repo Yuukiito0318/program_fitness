@@ -124,15 +124,31 @@ export function ProgramEditorPage() {
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
+  // Programs that are not drafts, or that have buyers, cannot be edited (the API refuses as well).
+  const [locked, setLocked] = useState<ProgramDetail | null>(null)
 
   useEffect(() => {
     if (isNew) return
     api
       .get<{ program: ProgramDetail }>(`/api/my/programs/${id}`)
-      .then((data) => setForm(toForm(data.program)))
+      .then((data) => (data.program.can_edit ? setForm(toForm(data.program)) : setLocked(data.program)))
       .catch((e: unknown) => setMessage(e instanceof ApiError ? e.message : '読み込みに失敗しました。'))
   }, [id, isNew])
 
+  if (locked) {
+    return (
+      <>
+        <Alert kind="info">
+          {locked.status === 'admin_suspended'
+            ? '運営により停止中のため、編集できません。詳しくはプレビューの停止理由をご確認ください。'
+            : locked.buyers_count > 0
+            ? '購入者がいるプログラムは、内容を変更できません。'
+            : `${locked.status_label}のプログラムは編集できません。購入者がいない場合は、下書きに戻してから編集してください。`}
+        </Alert>
+        <Link to={`/my/programs/${locked.id}`}>プレビューに戻る</Link>
+      </>
+    )
+  }
   if (!form) {
     return message ? <Alert kind="error">{message}</Alert> : <p className="muted">読み込み中…</p>
   }
@@ -238,7 +254,7 @@ export function ProgramEditorPage() {
             value={form.price}
             onChange={(e) => set('price', e.target.value)}
             errors={errors}
-            hint={`${PRICE_MIN.toLocaleString()}〜${PRICE_MAX.toLocaleString()}円。販売開始機能は準備中のため、現在は保存のみです`}
+            hint={`${PRICE_MIN.toLocaleString()}〜${PRICE_MAX.toLocaleString()}円。販売の開始は、保存後にプレビューの「販売開始の最終確認へ」から行います`}
           />
         </section>
 

@@ -49,7 +49,7 @@ export function AdminUsersPage() {
 
       <form className="card form admin-filters" onSubmit={handleSubmit} noValidate>
         <Field
-          label={showEmail ? 'ニックネーム・メールアドレス' : 'ニックネーム'}
+          label={showEmail ? 'ニックネーム・メールアドレス・#ID' : 'ニックネーム・#ID'}
           name="q"
           type="search"
           maxLength={100}

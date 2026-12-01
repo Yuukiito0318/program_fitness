@@ -16,6 +16,13 @@ class AdminAuditLog < ApplicationRecord
     "add_inquiry_note" => "問い合わせ内部メモの追加",
     "view_refund_request" => "返金申請の閲覧",
     "view_order" => "購入・販売履歴（デモ注文）の閲覧",
+    "view_review" => "レビューの閲覧",
+    "view_program" => "商品（プログラム）の閲覧",
+    "view_report" => "通報の閲覧",
+    "update_report" => "通報の対応状況の変更",
+    "admin_suspend_program" => "商品の運営停止",
+    "admin_unsuspend_program" => "商品の運営停止の解除",
+    "remove_review" => "レビューの削除（運営）",
     "decide_refund_request" => "返金申請の判断（承認・却下）",
     "register_refund_exception" => "72時間経過後の返金例外申請の登録",
     "refund_decision_rejected" => "返金申請の判断の拒否（権限なし・処理済みなど）"

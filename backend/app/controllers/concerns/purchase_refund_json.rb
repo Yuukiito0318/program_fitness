@@ -9,6 +9,8 @@ module PurchaseRefundJson
       {
         id: access.id,
         order_number: access.order_number,
+        # For reporting the program from the purchased view (nil if the program was deleted). Not a user id.
+        program_id: access.program_id,
         title: access.title,
         price: access.price,
         payment_method: access.payment_method,
@@ -25,8 +27,29 @@ module PurchaseRefundJson
           can_request: DemoProgramAccess.enabled_environment? && request.nil? && access.revoked_at.nil? &&
                        access.refund_window_open?(now),
           request: request && buyer_refund_json(request, now)
-        }
+        },
+        review: purchase_review_summary(access, now),
+        view_blocked_reason: access.viewable? ? nil : view_blocked_reason(access)
       }
+    end
+
+    # Why the buyer cannot view the program. The operator's suspension reason is never shown to buyers (M3).
+    def view_blocked_reason(access)
+      return "閲覧権限が取り消されています（開発用デモアクセス）。" if access.revoked_at
+      return "返金が完了したため、このプログラムは閲覧できません。" if access.refund_request&.refunded?
+      return "運営により公開が停止されたため閲覧できません。" if access.program_admin_suspended?
+      if access.view_blocked_by_refund?
+        return "返金申請の審査中のため、このプログラムは閲覧できません。却下された場合は閲覧を再開できます。"
+      end
+
+      "このプログラムは閲覧できません。"
+    end
+
+    # Short review status for the purchase history (details: GET /api/my/purchases/:id/review).
+    def purchase_review_summary(access, now)
+      state = Review.posting_state(access, now)
+      { posted: access.reviews.active.exists?, can_post: state[:ok], code: state[:code], message: state[:message],
+        available_on: state[:available_at].to_date.iso8601 }
     end
 
     def buyer_refund_json(request, now)

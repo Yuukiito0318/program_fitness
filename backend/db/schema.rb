@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_30_100200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_000400) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -194,6 +194,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100200) do
     t.index ["program_day_id"], name: "index_program_exercises_on_program_day_id"
   end
 
+  create_table "program_status_events", force: :cascade do |t|
+    t.bigint "program_id", null: false
+    t.string "actor_type", null: false
+    t.bigint "user_id"
+    t.string "from_status", null: false
+    t.string "to_status", null: false
+    t.datetime "created_at", null: false
+    t.bigint "admin_user_id"
+    t.text "reason"
+    t.index ["admin_user_id"], name: "index_program_status_events_on_admin_user_id"
+    t.index ["program_id", "created_at"], name: "index_program_status_events_on_program_id_and_created_at"
+    t.index ["program_id"], name: "index_program_status_events_on_program_id"
+    t.index ["user_id"], name: "index_program_status_events_on_user_id"
+  end
+
   create_table "programs", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "status", default: "draft", null: false
@@ -254,6 +269,62 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100200) do
     t.index ["status", "requested_at"], name: "index_refund_requests_on_status_and_requested_at"
   end
 
+  create_table "report_events", force: :cascade do |t|
+    t.bigint "report_id", null: false
+    t.bigint "admin_user_id", null: false
+    t.string "from_status", null: false
+    t.string "to_status", null: false
+    t.text "note"
+    t.datetime "created_at", null: false
+    t.index ["admin_user_id"], name: "index_report_events_on_admin_user_id"
+    t.index ["report_id"], name: "index_report_events_on_report_id"
+  end
+
+  create_table "reports", force: :cascade do |t|
+    t.bigint "reporter_id", null: false
+    t.string "target_kind", null: false
+    t.string "target_key", null: false
+    t.string "context"
+    t.bigint "program_id"
+    t.bigint "review_id"
+    t.bigint "reported_user_id", null: false
+    t.string "reason_category", null: false
+    t.text "detail", null: false
+    t.string "source_url"
+    t.string "status", default: "open", null: false
+    t.jsonb "snapshot", default: {}, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["program_id"], name: "index_reports_on_program_id"
+    t.index ["reported_user_id"], name: "index_reports_on_reported_user_id"
+    t.index ["reporter_id", "target_key"], name: "index_reports_one_active_per_reporter_and_target", unique: true, where: "((status)::text = ANY ((ARRAY['open'::character varying, 'in_progress'::character varying])::text[]))"
+    t.index ["reporter_id"], name: "index_reports_on_reporter_id"
+    t.index ["review_id"], name: "index_reports_on_review_id"
+    t.index ["status", "created_at"], name: "index_reports_on_status_and_created_at"
+    t.index ["target_key"], name: "index_reports_on_target_key"
+  end
+
+  create_table "reviews", force: :cascade do |t|
+    t.bigint "demo_program_access_id", null: false
+    t.bigint "program_id"
+    t.bigint "user_id", null: false
+    t.integer "rating", null: false
+    t.text "body", null: false
+    t.datetime "edited_at"
+    t.datetime "deleted_by_author_at"
+    t.datetime "removed_at"
+    t.bigint "removed_by_id"
+    t.text "removal_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["demo_program_access_id"], name: "index_reviews_on_demo_program_access_id"
+    t.index ["demo_program_access_id"], name: "index_reviews_one_shown_per_order", unique: true, where: "((deleted_by_author_at IS NULL) AND (removed_at IS NULL))"
+    t.index ["program_id", "created_at"], name: "index_reviews_on_program_id_and_created_at"
+    t.index ["program_id"], name: "index_reviews_on_program_id"
+    t.index ["removed_by_id"], name: "index_reviews_on_removed_by_id"
+    t.index ["user_id"], name: "index_reviews_on_user_id"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "ip_address"
@@ -297,6 +368,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100200) do
     t.date "training_started_on", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "identity_verified_demo_at"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
@@ -322,6 +394,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100200) do
   add_foreign_key "news_articles", "admin_users", column: "updated_by_id"
   add_foreign_key "program_days", "programs", on_delete: :cascade
   add_foreign_key "program_exercises", "program_days", on_delete: :cascade
+  add_foreign_key "program_status_events", "admin_users"
+  add_foreign_key "program_status_events", "programs", on_delete: :cascade
+  add_foreign_key "program_status_events", "users", on_delete: :nullify
   add_foreign_key "programs", "users"
   add_foreign_key "refund_events", "refund_requests"
   add_foreign_key "refund_requests", "admin_users", column: "decided_by_id"
@@ -329,6 +404,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_30_100200) do
   add_foreign_key "refund_requests", "demo_program_accesses"
   add_foreign_key "refund_requests", "users", column: "buyer_id"
   add_foreign_key "refund_requests", "users", column: "seller_id", on_delete: :nullify
+  add_foreign_key "report_events", "admin_users"
+  add_foreign_key "report_events", "reports"
+  add_foreign_key "reports", "programs", on_delete: :nullify
+  add_foreign_key "reports", "reviews", on_delete: :nullify
+  add_foreign_key "reports", "users", column: "reported_user_id"
+  add_foreign_key "reports", "users", column: "reporter_id"
+  add_foreign_key "reviews", "admin_users", column: "removed_by_id"
+  add_foreign_key "reviews", "demo_program_accesses"
+  add_foreign_key "reviews", "programs", on_delete: :nullify
+  add_foreign_key "reviews", "users"
   add_foreign_key "sessions", "users"
   add_foreign_key "training_log_exercises", "training_logs", on_delete: :cascade
   add_foreign_key "training_logs", "demo_program_accesses"

@@ -1,6 +1,7 @@
 class User < ApplicationRecord
   # Seller qualification (spec section 6, confirmed): 18 years or older AND 3+ years of training.
-  # Identity verification is also required, but the verification service is not selected yet.
+  # Identity verification is also required: a demo (development / test only) stands in for it; the real
+  # verification service is not selected yet.
   SELLER_MIN_AGE = 18
   SELLER_MIN_TRAINING_YEARS = 3
 
@@ -22,6 +23,12 @@ class User < ApplicationRecord
   # Training logs first: they must be removed before the accesses they refer to.
   has_many :training_logs, dependent: :destroy
   has_many :demo_program_accesses, dependent: :destroy
+  # Reports are kept for operators: a user who reported or was reported cannot be physically deleted.
+  has_many :reports, foreign_key: :reporter_id, inverse_of: :reporter, dependent: :restrict_with_exception
+  has_many :received_reports, class_name: "Report", foreign_key: :reported_user_id, inverse_of: :reported_user,
+                              dependent: :restrict_with_exception
+  # Reviews are kept (logical deletion only), so a user with reviews cannot be physically deleted.
+  has_many :reviews, dependent: :restrict_with_exception
   # Refund requests are transaction records: never deleted with the user.
   has_many :refund_requests, foreign_key: :buyer_id, inverse_of: :buyer, dependent: :restrict_with_exception
   has_many :sales_refund_requests, class_name: "RefundRequest", foreign_key: :seller_id, inverse_of: :seller,
@@ -64,6 +71,7 @@ class User < ApplicationRecord
   validates :training_started_on, presence: true
   validate :birth_date_not_in_future
   validate :training_started_on_is_valid
+  validate :identity_verification_demo_only_in_demo_environment
 
   def email_verified?
     email_verified_at.present?
@@ -90,20 +98,50 @@ class User < ApplicationRecord
     [ months / 12, 0 ].max
   end
 
-  # Display-only check of the confirmed seller qualification.
-  # Selling itself is not implemented yet; identity verification is not connected.
+  # 本人確認（デモ, decision S1）: a real identity verification service is not connected. In development / test
+  # a user can mark themself "verified (demo)"; only the time is stored (no documents or personal data).
+  # Outside development / test it is never considered verified and cannot be saved.
+  def self.identity_verification_demo_enabled?
+    DemoProgramAccess.enabled_environment?
+  end
+
+  def identity_verified?
+    self.class.identity_verification_demo_enabled? && identity_verified_demo_at.present?
+  end
+
+  def identity_verification_status
+    return "not_available" unless self.class.identity_verification_demo_enabled?
+
+    identity_verified_demo_at ? "verified_demo" : "unverified"
+  end
+
+  # Seller qualification (and, per the addendum, the purchase condition: self_declared_requirements_met).
+  # Selling also needs a verified email (decision S2) and identity verification (demo, S1): ready_to_sell.
   def seller_requirements(on: Date.current)
     age_ok = age(on: on).to_i >= SELLER_MIN_AGE
     training_ok = training_years(on: on).to_i >= SELLER_MIN_TRAINING_YEARS
     {
       age: { required: SELLER_MIN_AGE, met: age_ok },
       training_years: { required: SELLER_MIN_TRAINING_YEARS, met: training_ok },
-      identity_verification: { status: "not_available" },
-      self_declared_requirements_met: age_ok && training_ok
+      email_verified: { met: email_verified? },
+      identity_verification: {
+        status: identity_verification_status,
+        verified_at: identity_verified? ? identity_verified_demo_at.iso8601 : nil,
+        demo_available: self.class.identity_verification_demo_enabled?
+      },
+      self_declared_requirements_met: age_ok && training_ok,
+      ready_to_sell: age_ok && training_ok && email_verified? && identity_verified?
     }
   end
 
   private
+    def identity_verification_demo_only_in_demo_environment
+      return unless identity_verified_demo_at_changed? && identity_verified_demo_at.present?
+      return if self.class.identity_verification_demo_enabled?
+
+      errors.add(:base, "本人確認（デモ）は開発環境でのみ記録できます")
+    end
+
     def birth_date_not_in_future
       return unless birth_date
 

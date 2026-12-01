@@ -1,9 +1,12 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { useMenuToggle } from './useMenuToggle'
 
+// Header menu: a row of links on wide screens; a hamburger menu (≡) at 900px and below (App.css).
 export function Layout() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const menu = useMenuToggle<HTMLElement>()
 
   const handleLogout = async () => {
     await logout().catch(() => {})
@@ -12,11 +15,22 @@ export function Layout() {
 
   return (
     <>
-      <header className="site-header">
+      <header className="site-header" ref={menu.containerRef}>
         <Link to="/" className="brand">
           program fitness
         </Link>
-        <nav className="site-nav">
+        <button
+          ref={menu.buttonRef}
+          type="button"
+          className="menu-toggle"
+          aria-label={menu.open ? 'メニューを閉じる' : 'メニューを開く'}
+          aria-expanded={menu.open}
+          aria-controls="site-menu"
+          onClick={menu.toggle}
+        >
+          <span aria-hidden="true">{menu.open ? '×' : '≡'}</span>
+        </button>
+        <nav id="site-menu" className={menu.open ? 'site-nav is-open' : 'site-nav'} aria-label="メニュー" onClick={menu.onMenuClick}>
           <NavLink to="/news">ニュース</NavLink>
           <NavLink to="/programs" end>
             探す

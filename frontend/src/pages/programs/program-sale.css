@@ -1,0 +1,94 @@
+/* ---------- Program sale (final check / suspend / resume / return to draft) ---------- */
+.sale-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.sale-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sale-actions .button {
+  width: auto;
+  flex: 1 1 160px;
+  margin-top: 0;
+}
+
+.sale-checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sale-checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sale-checklist li .hint {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.sale-notes {
+  margin: 0 0 12px;
+  padding-left: 1.2em;
+}
+
+.sale-notes li + li {
+  margin-top: 6px;
+}
+
+.sale-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sale-agree input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.sale-preview-frame {
+  padding: 8px;
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+
+.sale-preview-frame .card:last-child {
+  margin-bottom: 0;
+}
+
+.admin-suspension-notice p {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+
+.admin-suspension-line {
+  color: var(--ng);
+  overflow-wrap: anywhere;
+}
+
+.demo-sale-note {
+  margin: -4px 0 16px;
+  padding: 8px 12px;
+  border-left: 4px solid #e0a400;
+  background: rgba(224, 164, 0, 0.08);
+  font-size: 0.875rem;
+}

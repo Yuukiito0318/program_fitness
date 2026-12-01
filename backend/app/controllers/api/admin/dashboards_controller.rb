@@ -1,5 +1,5 @@
-# GET /api/admin/dashboard  ユーザー総数・停止中ユーザー数
-# (Other dashboard items in the spec — transactions, payments, pending tasks — are not implemented yet.)
+# GET /api/admin/dashboard  ユーザー総数・停止中ユーザー数・対応待ち（問い合わせ・返金審査。権限のある運営者のみ）
+# (The spec's transactions / payments items are not implemented yet.)
 module Api
   module Admin
     class DashboardsController < BaseController
@@ -15,6 +15,8 @@ module Api
         if current_admin.inquiry_management_access?
           json[:inquiries] = { open: Inquiry.open.count, in_progress: Inquiry.in_progress.count }
         end
+        # Spec (対応待ち): 未対応通報の件数 — every operator may handle reports (R8).
+        json[:reports] = { open: Report.open.count, in_progress: Report.in_progress.count }
         # Spec (対応待ち): 審査待ち返金の件数 — only for operators who may view refund requests.
         if current_admin.can_view_refunds?
           now = Time.current

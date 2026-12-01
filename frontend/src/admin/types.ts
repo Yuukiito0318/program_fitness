@@ -63,13 +63,91 @@ export type AdminRefundDetail = AdminRefundSummary & {
 }
 
 /** viewable / blocked during a refund review / blocked after a refund / revoked (development demo access) */
-export type OrderViewingState = 'viewable' | 'blocked_refund_review' | 'blocked_refunded' | 'revoked'
+export type OrderViewingState = 'viewable' | 'blocked_refund_review' | 'blocked_refunded' | 'blocked_admin_suspended' | 'revoked'
 
 export const ORDER_VIEWING_LABELS: Record<OrderViewingState, string> = {
   viewable: '閲覧可',
   blocked_refund_review: '返金審査中のため停止',
   blocked_refunded: '返金完了で停止',
+  blocked_admin_suspended: '運営停止のため停止',
   revoked: '取り消し済み',
+}
+
+type ReportUserRef = { id: number; nickname: string | null; suspended: boolean; email_address?: string }
+
+/** Operator report management (GET /api/admin/reports). */
+export type AdminReportSummary = {
+  id: number
+  status: import('../types/report').ReportStatus
+  status_label: string
+  target_kind: 'program' | 'review' | 'user'
+  target_kind_label: string
+  /** For user reports: プログラムの販売者 / レビューの投稿者 */
+  context_label: string | null
+  target_label: string
+  reason_category: import('../types/report').ReportReason
+  reason_label: string
+  reporter: ReportUserRef
+  reported_user: ReportUserRef
+  created_at: string
+}
+
+export type AdminReportDetail = AdminReportSummary & {
+  detail: string
+  source_url: string | null
+  /** Target content at report time */
+  snapshot: Record<string, string | number | boolean | null>
+  current_state: { label: string; program_id?: number | null; review_id?: number | null; user_id?: number }
+  program_id: number | null
+  review_id: number | null
+  other_reports: { total: number; active: number }
+  next_statuses: import('../types/report').ReportStatus[]
+  history: { from: import('../types/report').ReportStatus; to: import('../types/report').ReportStatus; note: string | null; admin: string; created_at: string }[]
+  personal_info_visible: boolean
+}
+
+export type AdminReportListResponse = {
+  reports: AdminReportSummary[]
+  total: number
+  page: number
+  per_page: number
+  total_pages: number
+}
+
+/** Operator product management (GET /api/admin/programs). Drafts are not listed. */
+export type AdminProgramSummary = {
+  id: number
+  title: string
+  status: import('../types/program').ProgramStatus
+  status_label: string
+  price: number | null
+  category: import('../types/program').ProgramCategory | null
+  seller: RefundUserRef
+  buyers_count: number
+  created_at: string
+  published_at: string | null
+}
+
+export type AdminProgramDetail = AdminProgramSummary & {
+  description: string | null
+  target_audience: string | null
+  equipment: string | null
+  duration_value: number | null
+  duration_unit: import('../types/program').DurationUnit | null
+  split_method: string | null
+  days: { name: string; note: string | null; exercises: import('../types/program').ProgramExercise[] }[]
+  can_suspend: boolean
+  can_unsuspend: boolean
+  history: { from: import('../types/program').ProgramStatus; to: import('../types/program').ProgramStatus; actor: string; reason: string | null; created_at: string }[]
+  personal_info_visible: boolean
+}
+
+export type AdminProgramListResponse = {
+  programs: AdminProgramSummary[]
+  total: number
+  page: number
+  per_page: number
+  total_pages: number
 }
 
 /** Demo order (購入・販売履歴). Only the sale price is returned: no platform fee / seller share. */
@@ -107,6 +185,43 @@ export type AdminOrderDetail = AdminOrderSummary & {
 
 export type AdminOrderListResponse = {
   orders: AdminOrderSummary[]
+  total: number
+  page: number
+  per_page: number
+  total_pages: number
+}
+
+export type AdminReviewSummary = {
+  id: number
+  status: import('../types/review').ReviewStatus
+  status_label: string
+  rating: number
+  body: string
+  program_title: string
+  author: RefundUserRef | null
+  seller: RefundUserRef | null
+  created_at: string
+  edited_at: string | null
+}
+
+export type AdminReviewDetail = AdminReviewSummary & {
+  program_id: number | null
+  program_public: boolean
+  purchase_id: number
+  order_number: string
+  purchased_at: string
+  refund_status_label: string | null
+  deleted_by_author_at: string | null
+  removed_at: string | null
+  removed_by: string | null
+  removal_reason: string | null
+  /** Shown or hidden-by-refund (not deleted yet) */
+  removable: boolean
+  personal_info_visible: boolean
+}
+
+export type AdminReviewListResponse = {
+  reviews: AdminReviewSummary[]
   total: number
   page: number
   per_page: number
@@ -197,9 +312,17 @@ export type AdminUserDetail = AdminUserRow & {
   seller_requirements: {
     age: { required: number; met: boolean }
     training_years: { required: number; met: boolean }
-    identity_verification: { status: string }
+    /** Same rule as the seller screens: unverified / verified_demo (development only) / not_available */
+    identity_verification: { status: import('../types/program').IdentityVerificationStatus; verified_at: string | null }
   }
-  programs: { total: number; published: number; draft: number }
+  programs: { total: number; published: number; suspended: number; admin_suspended: number; draft: number }
+  /** 通報状況: reports about the user / their programs / their reviews, and reports the user made */
+  reports: {
+    about_user: { total: number; open: number }
+    about_programs: { total: number; open: number }
+    about_reviews: { total: number; open: number }
+    submitted: number
+  }
   active_suspension: Suspension | null
   suspensions: Suspension[]
   personal_info_visible: boolean
@@ -257,4 +380,5 @@ export type AdminDashboard = {
   inquiries?: { open: number; in_progress: number }
   /** Only for operators who may view refund requests */
   refunds?: { awaiting_operator: number; awaiting_seller: number }
+  reports: { open: number; in_progress: number }
 }

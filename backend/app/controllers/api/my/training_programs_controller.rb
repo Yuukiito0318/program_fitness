@@ -2,8 +2,9 @@
 #
 # GET /api/my/training_programs
 #
-# Purchases are not implemented: in development/test these are the user's active development-only demo
-# accesses (rails dev:grant_program_access). In any other environment the list is always empty.
+# Purchases are demo orders (development / test only: the checkout demo or rails dev:grant_program_access).
+# Only active ones that are viewable (not under refund review / refunded) are listed. Real purchases are not
+# implemented, so in any other environment the list is always empty.
 module Api
   module My
     class TrainingProgramsController < ApplicationController

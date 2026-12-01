@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import type { CurrentUser } from '../../../types/user'
 import { CATEGORY_LABELS, formatDuration, formatPrice, type PublicProgramDetail } from '../../../types/program'
 import { feeBreakdown } from '../demoValidation'
@@ -69,15 +70,18 @@ export function ConfirmStep({ program, user, onNext, onCancel }: Props) {
 
       <section className="card">
         <h2>購入条件</h2>
-        {user === null && (
-          <p className="hint">本番ではログインのうえ、購入条件（18歳以上・トレーニング歴3年以上）を満たす必要があります。デモはログインなしで体験できます。</p>
-        )}
         {user && eligible && <p className="demo-ok">✓ 購入条件（18歳以上・トレーニング歴3年以上）を満たしています。</p>}
         {user && eligible === false && (
           <p className="demo-warn">
-            購入条件（18歳以上・トレーニング歴3年以上）を満たしていないため、本番では購入できません。デモとして操作の流れのみ体験できます。
+            購入条件（18歳以上・トレーニング歴3年以上）を満たしていないため、手続きを完了してもデモ注文は作成されません。操作の流れのみ体験できます。
           </p>
         )}
+        {user && !user.email_verified && (
+          <p className="demo-warn">
+            メールアドレスの確認が済んでいないため、手続きを完了してもデモ注文は作成されません（流れは体験できます）。<Link to="/profile">マイページ</Link>から確認メールを再送できます。
+          </p>
+        )}
+        <p className="hint">最終的な判定はサーバーで行います。条件を満たさない場合は、完了画面に理由を表示します。</p>
       </section>
 
       <section className="card">

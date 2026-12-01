@@ -2,11 +2,20 @@
 
 export type ProgramCategory = 'power' | 'hypertrophy' | 'balance'
 export type DurationUnit = 'week' | 'month'
-export type ProgramStatus = 'draft' | 'published'
+export type ProgramStatus = 'draft' | 'published' | 'suspended' | 'admin_suspended'
 
 export const STATUS_LABELS: Record<ProgramStatus, string> = {
   draft: '下書き',
-  published: '公開中',
+  published: '販売中',
+  suspended: '販売停止中',
+  admin_suspended: '運営により停止中',
+}
+
+export const STATUS_BADGE: Record<ProgramStatus, string> = {
+  draft: 'badge pending',
+  published: 'badge ok',
+  suspended: 'badge ng',
+  admin_suspended: 'badge ng',
 }
 
 export const CATEGORY_LABELS: Record<ProgramCategory, string> = {
@@ -40,11 +49,40 @@ export type ProgramDay = {
   exercises: ProgramExercise[]
 }
 
+/** unverified / verified_demo (本人確認（デモ）済み) / not_available (outside development: no verification service yet) */
+export type IdentityVerificationStatus = 'unverified' | 'verified_demo' | 'not_available'
+
 export type SellerRequirements = {
   age: { required: number; met: boolean }
   training_years: { required: number; met: boolean }
-  identity_verification: { status: 'not_available' }
+  email_verified: { met: boolean }
+  identity_verification: { status: IdentityVerificationStatus; verified_at: string | null; demo_available: boolean }
+  /** 18+ and 3+ years (also the purchase condition) */
   self_declared_requirements_met: boolean
+  /** All seller conditions: age, training years, email verified, identity verified (demo) */
+  ready_to_sell: boolean
+}
+
+/** One sale start / resume condition (GET /api/my/programs/:id/sale). */
+export type SaleCheck = {
+  key: 'owner' | 'email_verified' | 'age' | 'training_years' | 'identity_verified' | 'missing_items' | 'valid' | 'agreed'
+  label: string
+  met: boolean
+  message: string | null
+  /** Where to fix it */
+  fix: 'profile' | 'editor' | 'confirm' | null
+}
+
+export type SaleState = {
+  status: ProgramStatus
+  status_label: string
+  buyers_count: number
+  start_checks: SaleCheck[]
+  can_start_sale: boolean
+  resume_checks: SaleCheck[]
+  can_resume: boolean
+  /** reason is set only for operator actions (運営停止・解除) */
+  history: { from: ProgramStatus; to: ProgramStatus; actor_type: 'seller' | 'dev_command' | 'admin'; reason: string | null; created_at: string }[]
 }
 
 export type ProgramSummary = {
@@ -60,6 +98,17 @@ export type ProgramSummary = {
   days_count: number
   exercises_count: number
   updated_at: string
+  status_label: string
+  /** Demo orders of this program (any order counts, including refunded / revoked ones) */
+  buyers_count: number
+  can_edit: boolean
+  can_start_sale: boolean
+  can_suspend: boolean
+  can_resume: boolean
+  can_return_to_draft: boolean
+  return_to_draft_blocked_reason: string | null
+  /** Set while suspended by an operator (運営停止): the reason and time are shown to the seller */
+  admin_suspension: { reason: string; suspended_at: string } | null
 }
 
 export type ProgramDetail = ProgramSummary & {

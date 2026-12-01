@@ -4,6 +4,8 @@ import { Alert } from '../../components/Form'
 import { api, ApiError } from '../../lib/api'
 import { formatDateTime, formatPrice } from '../../types/program'
 import { REFUND_STATUS_BADGE, type Purchase } from '../../types/refund'
+import { ReportButton } from '../../components/ReportButton'
+import { PurchaseReviewSection } from './PurchaseReviewSection'
 import './refund.css'
 
 // 購入したプログラムの閲覧。閲覧権限がない場合（返金審査中・返金完了）は、サーバーが内容を返さない。
@@ -60,6 +62,13 @@ export function PurchaseDetailPage() {
             ))}
           </div>
           <p className="copy-notice">無断での複製・転載・配布を禁止します。</p>
+          {purchase.program_id && (
+            <ReportButton
+              target={{ target_kind: 'program', program_id: purchase.program_id }}
+              label="無断転載を見つけたら運営へ通報する"
+              defaultReason="copyright"
+            />
+          )}
           {purchase.content.days.map((day, i) => (
             <div key={i} className="program-section">
               <h2 className="day-title">{day.name}</h2>
@@ -97,6 +106,8 @@ export function PurchaseDetailPage() {
           <p>{purchase.view_blocked_reason}</p>
         </section>
       )}
+
+      <PurchaseReviewSection purchaseId={purchase.id} />
     </>
   )
 }

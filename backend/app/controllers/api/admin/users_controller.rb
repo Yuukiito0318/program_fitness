@@ -1,5 +1,5 @@
 # GET /api/admin/users      ユーザー一覧・検索（20件ずつ）
-#   q          ニックネーム（個人情報の閲覧権限がある運営者はメールアドレスも）で部分一致
+#   q          ニックネーム（個人情報の閲覧権限がある運営者はメールアドレスも）で部分一致、またはユーザーID（"12" / "#12"）
 #   status     active（利用中）/ suspended（停止中）
 #   registered_from / registered_to  登録日（YYYY-MM-DD）
 #   page
@@ -16,11 +16,12 @@ module Api
         users = User.order(created_at: :desc, id: :desc)
         if (q = params[:q].to_s.strip.first(100)).present?
           pattern = "%#{User.sanitize_sql_like(q)}%"
-          users = if current_admin.personal_info_access?
-            users.where("users.nickname ILIKE :p OR users.email_address ILIKE :p", p: pattern)
-          else
-            users.where("users.nickname ILIKE :p", p: pattern)
-          end
+          conditions = [ "users.nickname ILIKE :p" ]
+          conditions << "users.email_address ILIKE :p" if current_admin.personal_info_access?
+          # User ID ("12" or "#12"), the same as the refund review list. Not personal information.
+          id = q[/\A#?(\d+)\z/, 1]&.to_i
+          conditions << "users.id = :id" if id
+          users = users.where(conditions.join(" OR "), p: pattern, id: id)
         end
         users = users.suspended if params[:status] == "suspended"
         users = users.not_suspended if params[:status] == "active"
@@ -83,8 +84,11 @@ module Api
             programs: {
               total: user.programs.count,
               published: user.programs.published.count,
+              suspended: user.programs.suspended.count,
+              admin_suspended: user.programs.admin_suspended.count,
               draft: user.programs.draft.count
             },
+            reports: reports_summary(user),
             active_suspension: active && suspension_json(active),
             suspensions: user.account_suspensions.includes(:suspended_by, :lifted_by).map { |s| suspension_json(s) }
           )
@@ -95,6 +99,17 @@ module Api
           detail[:personal_info_visible] = current_admin.personal_info_access?
           detail[:can_manage] = current_admin.user_management_access?
           detail
+        end
+
+        # 通報状況（spec: ユーザー管理で通報状況を確認する）: reports about the user, their programs and their
+        # reviews (total / open), and how many reports the user has made.
+        def reports_summary(user)
+          received = Report.where(reported_user_id: user.id)
+          counts = received.group(:target_kind).count
+          open_counts = received.open.group(:target_kind).count
+          about = ->(kind) { { total: counts[kind].to_i, open: open_counts[kind].to_i } }
+          { about_user: about.call("user"), about_programs: about.call("program"), about_reviews: about.call("review"),
+            submitted: user.reports.count }
         end
 
         def suspension_json(s)

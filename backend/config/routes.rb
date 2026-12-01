@@ -18,7 +18,9 @@ Rails.application.routes.draw do
     resource :password, only: :update                         # PATCH  /api/password
 
     # Public programs: search and detail (published only, no login required)
-    resources :programs, only: %i[index show]                            # /api/programs
+    resources :programs, only: %i[index show] do                         # /api/programs
+      resources :reviews, only: :index, controller: "program_reviews"    # /api/programs/:program_id/reviews (shown reviews only)
+    end
 
     # Admin (operator) APIs. Every action requires an operator login (Api::Admin::BaseController).
     namespace :admin do
@@ -32,6 +34,16 @@ Rails.application.routes.draw do
         resources :notes, only: :create, controller: "inquiry_notes"       # /api/admin/inquiries/:inquiry_id/notes
       end
       resources :operators, only: :index                               # /api/admin/operators
+      # Reports (通報管理): list / detail / status change. Sanctions are done on the review / product / user screens.
+      resources :reports, only: %i[index show update]                  # /api/admin/reports
+      # Reviews: list / detail and removal only (no hide / re-show / restore — decided)
+      resources :reviews, only: %i[index show] do                      # /api/admin/reviews
+        resource :removal, only: :create, controller: "review_removals"  # /api/admin/reviews/:review_id/removal
+      end
+      # Product management (商品管理): list / detail, and operator suspension (POST) / release (DELETE)
+      resources :programs, only: %i[index show] do                     # /api/admin/programs
+        resource :suspension, only: %i[create destroy], controller: "program_suspensions"  # /api/admin/programs/:program_id/suspension
+      end
       # Purchases / sales (demo orders). Read only: no update / destroy routes on purpose.
       resources :orders, only: %i[index show]                          # /api/admin/orders
       # Refund requests (demo: state only, no refund API). View / decision permissions are separate.
@@ -51,7 +63,18 @@ Rails.application.routes.draw do
 
     # The logged-in user's own data
     namespace :my do
-      resources :programs, only: %i[index show create update destroy]   # /api/my/programs
+      resources :programs, only: %i[index show create update destroy] do # /api/my/programs
+        # Sale operations: GET (conditions) / POST (start) + suspend / resume / return_to_draft
+        resource :sale, only: %i[show create], controller: "program_sales" do  # /api/my/programs/:program_id/sale
+          post :suspend
+          post :resume
+          post :return_to_draft
+        end
+      end
+      # Reports (通報): create and the reporter's own list (status only)
+      resources :reports, only: %i[index create]                        # /api/my/reports
+      # 本人確認（デモ）: development / test only (404 elsewhere)
+      resource :identity_verification_demo, only: %i[create destroy]    # /api/my/identity_verification_demo
       resources :favorites, only: %i[index create destroy], param: :program_id  # /api/my/favorites
       resources :inquiries, only: %i[index show create] do               # /api/my/inquiries
         resources :messages, only: :create, controller: "inquiry_messages"   # /api/my/inquiries/:inquiry_id/messages
@@ -59,9 +82,12 @@ Rails.application.routes.draw do
       # Training logs (トレーニングメモ). Own records only.
       resources :training_programs, only: :index                        # /api/my/training_programs
       resources :training_logs, only: %i[index show create update destroy]  # /api/my/training_logs
+      # Demo order created when the checkout DEMO completes (development / test only; 404 elsewhere)
+      resources :demo_orders, only: :create                             # POST /api/my/demo_orders
       # Demo purchases (purchase history / purchased-program view) and refund requests (demo: state only)
       resources :purchases, only: %i[index show] do                     # /api/my/purchases
         resource :refund_request, only: :create, controller: "purchase_refund_requests"  # /api/my/purchases/:purchase_id/refund_request
+        resource :review, only: %i[show create update destroy], controller: "purchase_reviews"  # /api/my/purchases/:purchase_id/review
       end
       resources :sales_refund_requests, only: %i[index show] do         # /api/my/sales_refund_requests (seller side)
         post :respond, on: :member                                       # /api/my/sales_refund_requests/:id/respond

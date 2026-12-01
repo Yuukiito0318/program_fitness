@@ -174,11 +174,14 @@ export function TrainingLogEditorPage() {
         <h1>{title}</h1>
         <section className="card">
           <p>記録できるプログラムがありません。</p>
-          <p className="hint">トレーニングメモは、購入済みで閲覧権限が有効なプログラムについて記録できます。購入機能はまだ準備中です。</p>
-          {devDemoEnabled && (
+          <p className="hint">トレーニングメモは、購入済みで閲覧権限が有効なプログラムについて記録できます。</p>
+          {devDemoEnabled ? (
             <p className="hint training-dev-hint">
-              開発環境では、<code>ruby bin/rails dev:grant_program_access EMAIL=… PROGRAM=…</code> で開発用デモアクセスを付与すると記録できます。
+              プログラムの詳細ページの「購入手続きを体験する（デモ）」から購入（デモ注文）すると記録できます。開発用コマンド{' '}
+              <code>ruby bin/rails dev:grant_program_access EMAIL=… PROGRAM=…</code> でも作成できます。
             </p>
+          ) : (
+            <p className="hint">購入機能は準備中です。</p>
           )}
           <Link className="button secondary" to="/training">
             トレーニングメモに戻る

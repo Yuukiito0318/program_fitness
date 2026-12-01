@@ -6,7 +6,8 @@
 # payment_method is only a display label ("card" / "konbini").
 #
 # Production safety (three layers):
-#   1. Rows are created only by `rails dev:grant_program_access` (aborts outside development).
+#   1. Rows are created only by the checkout demo (POST /api/my/demo_orders: 404 outside development / test) and
+#      `rails dev:grant_program_access` (aborts outside development).
 #   2. Creating a row fails validation outside development/test.
 #   3. `usable` / `listable` return nothing outside development/test, so stray rows never grant access.
 #
@@ -19,17 +20,26 @@ class DemoProgramAccess < ApplicationRecord
   # Spec (confirmed): 購入者は購入完了から72時間以内に返金申請できる（購入完了時刻から計算）。
   REFUND_WINDOW = 72.hours
   PAYMENT_METHODS = { "card" => "クレジットカード（デモ）", "konbini" => "コンビニ決済（デモ）" }.freeze
+  # Provisional rule (docs 追補 4章): konbini only for programs priced 1,000 JPY or more. Must equal
+  # DEMO_KONBINI_MIN_PRICE in frontend/src/demo/checkout/demoValidation.ts (checked by a test).
+  KONBINI_MIN_PRICE = 1000
 
   belongs_to :user
   belongs_to :program, optional: true # nil after the program is deleted; the snapshot remains
   belongs_to :seller, class_name: "User", optional: true # program owner at purchase time
   has_many :training_logs, dependent: :restrict_with_exception
   has_one :refund_request, dependent: :restrict_with_exception
+  has_many :reviews, dependent: :restrict_with_exception
 
   scope :active, -> { where(revoked_at: nil) }
   scope :without_blocking_refund, -> { where.not(id: RefundRequest.blocking_view.select(:demo_program_access_id)) }
-  # Accesses that allow viewing and recording. Always empty outside development/test.
-  scope :usable, -> { enabled_environment? ? active.without_blocking_refund : none }
+  # Programs suspended by an operator block viewing (M3). Orders whose program was deleted stay viewable.
+  scope :without_admin_suspended_program, -> {
+    where("demo_program_accesses.program_id IS NULL OR demo_program_accesses.program_id NOT IN (?)",
+          Program.admin_suspended.select(:id))
+  }
+  # Accesses that allow viewing and recording (same rule as #recordable?). Always empty outside development/test.
+  scope :usable, -> { enabled_environment? ? active.without_blocking_refund.without_admin_suspended_program : none }
   # Demo purchases shown in the purchase history. Always empty outside development/test.
   scope :listable, -> { enabled_environment? ? all : none }
 
@@ -78,11 +88,17 @@ class DemoProgramAccess < ApplicationRecord
     }
   end
 
-  # Viewing the purchased content and recording training logs.
+  # Viewing the purchased content, recording training logs and posting / editing reviews — the single rule
+  # used by every buyer-side API: not revoked, no blocking refund, and the program is not suspended by an operator.
   def recordable?
-    self.class.enabled_environment? && revoked_at.nil? && !view_blocked_by_refund?
+    self.class.enabled_environment? && revoked_at.nil? && !view_blocked_by_refund? && !program_admin_suspended?
   end
   alias_method :viewable?, :recordable?
+
+  # 運営停止 (M3): existing buyers cannot view while the operator suspension lasts (restored on release, M5).
+  def program_admin_suspended?
+    program.present? && program.admin_suspended?
+  end
 
   def view_blocked_by_refund?
     refund_request.present? && refund_request.blocks_viewing?

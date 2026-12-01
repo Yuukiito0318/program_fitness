@@ -12,7 +12,7 @@ module Api
   module My
     class ProgramsController < ApplicationController
       before_action :set_program, only: %i[show update destroy]
-      before_action :require_draft, only: %i[update destroy]
+      before_action :require_editable, only: %i[update destroy]
 
       def index
         programs = current_user.programs.includes(days: :exercises).order(updated_at: :desc)
@@ -42,12 +42,19 @@ module Api
           render json: { error: "プログラムが見つかりません。" }, status: :not_found unless @program
         end
 
-        # Only drafts can be edited or deleted. Rules for programs after sale start
-        # (revision / versioning) are not decided in the spec.
-        def require_draft
-          return if @program.draft?
+        # Only drafts without buyers can be edited or deleted (spec: 購入者が1人でもいれば内容を変更できない;
+        # S4: with 0 buyers a program on sale / suspended can be returned to draft and then edited).
+        def require_editable
+          return if @program.content_editable?
 
-          render json: { error: "下書き以外のプログラムは編集・削除できません。" }, status: :conflict
+          message = if @program.admin_suspended?
+            Program::ADMIN_SUSPENDED_MESSAGE
+          elsif @program.has_buyers?
+            "購入者がいるプログラムは、内容を変更・削除できません。"
+          else
+            "下書き以外のプログラムは編集・削除できません。購入者がいない場合は、下書きに戻してから編集してください。"
+          end
+          render json: { error: message }, status: :conflict
         end
 
         def program_params
@@ -135,6 +142,29 @@ module Api
             exercises_count: days.sum { |d| d.exercises.size },
             published_at: program.published_at&.iso8601,
             updated_at: program.updated_at.iso8601
+          }.merge(sale_state_json(program))
+        end
+
+        # Which sale operations are possible now (the API refuses the others as well).
+        # While suspended by an operator (M6) nothing is possible; the reason and time are shown to the seller (M7).
+        def sale_state_json(program)
+          buyers = program.buyers_count
+          suspension = program.current_admin_suspension
+          blocked_reason = if program.admin_suspended?
+            Program::ADMIN_SUSPENDED_MESSAGE
+          elsif !program.draft? && buyers.positive?
+            "購入者がいるため、下書きに戻せません。"
+          end
+          {
+            status_label: program.status_label,
+            buyers_count: buyers,
+            can_edit: program.draft? && buyers.zero?,
+            can_start_sale: program.draft?,
+            can_suspend: program.published?,
+            can_resume: program.suspended?,
+            can_return_to_draft: (program.published? || program.suspended?) && buyers.zero?,
+            return_to_draft_blocked_reason: blocked_reason,
+            admin_suspension: suspension && { reason: suspension.reason, suspended_at: suspension.created_at.iso8601 }
           }
         end
 

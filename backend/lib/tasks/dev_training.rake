@@ -1,7 +1,9 @@
 # Development-only: give a user access to record training logs for a program, in place of a purchase.
 #
-# Purchases / payments / refunds are NOT implemented. This is not purchase data, has no payment state,
-# and does nothing outside development (DemoProgramAccess also refuses to create or use rows there).
+# Creates demo orders directly (the checkout demo also creates them). Real purchases / payments / refunds are NOT
+# implemented: this is not purchase data, has no payment state, and does nothing outside development
+# (DemoProgramAccess also refuses to create or use rows there). Use it for states the screens cannot make,
+# e.g. an order purchased long ago (HOURS_AGO).
 #
 #   ruby bin/rails dev:grant_program_access EMAIL=user@example.com PROGRAM=4 [METHOD=card|konbini] [HOURS_AGO=80]
 #   ruby bin/rails dev:revoke_program_access EMAIL=user@example.com PROGRAM=4

@@ -93,10 +93,17 @@ export function AdminUserDetailPage() {
             <dt>歴{r.training_years.required}年以上</dt>
             <dd>{r.training_years.met ? '満たす' : '満たさない'}</dd>
             <dt>本人確認</dt>
-            <dd>未実施（サービス未選定）</dd>
+            <dd>
+              {r.identity_verification.status === 'verified_demo'
+                ? `確認済み（デモ）${r.identity_verification.verified_at ? `：${formatDateTime(r.identity_verification.verified_at)}` : ''}`
+                : r.identity_verification.status === 'unverified'
+                  ? '未確認（デモの本人確認が未完了）'
+                  : '未実施（サービス未選定）'}
+            </dd>
             <dt>プログラム</dt>
             <dd>
-              {user.programs.total}件（公開中 {user.programs.published} / 下書き {user.programs.draft}）
+              {user.programs.total}件（販売中 {user.programs.published} / 販売停止中 {user.programs.suspended} / 運営停止中{' '}
+              {user.programs.admin_suspended} / 下書き {user.programs.draft}）
             </dd>
           </dl>
           <div className="button-row">
@@ -106,8 +113,38 @@ export function AdminUserDetailPage() {
             <Link className="button secondary small" to={`/admin/orders?seller_id=${user.id}`}>
               販売履歴（デモ注文）
             </Link>
+            <Link className="button secondary small" to={`/admin/reviews?author_id=${user.id}`}>
+              投稿したレビュー
+            </Link>
+            <Link className="button secondary small" to={`/admin/programs?seller_id=${user.id}`}>
+              販売したプログラム（商品管理）
+            </Link>
           </div>
-          <p className="hint">レビュー、通報状況は各機能の実装後に表示します。</p>
+          <h3 className="sub-heading">通報状況</h3>
+          <dl className="details">
+            <dt>このユーザーへの通報</dt>
+            <dd>
+              {user.reports.about_user.total}件（未対応 {user.reports.about_user.open}件）
+            </dd>
+            <dt>プログラムへの通報</dt>
+            <dd>
+              {user.reports.about_programs.total}件（未対応 {user.reports.about_programs.open}件）
+            </dd>
+            <dt>レビューへの通報</dt>
+            <dd>
+              {user.reports.about_reviews.total}件（未対応 {user.reports.about_reviews.open}件）
+            </dd>
+            <dt>このユーザーが出した通報</dt>
+            <dd>{user.reports.submitted}件</dd>
+          </dl>
+          <div className="button-row">
+            <Link className="button secondary small" to={`/admin/reports?reported_user_id=${user.id}`}>
+              このユーザーに関する通報
+            </Link>
+            <Link className="button secondary small" to={`/admin/reports?reporter_id=${user.id}`}>
+              このユーザーが出した通報
+            </Link>
+          </div>
         </section>
       </div>
 

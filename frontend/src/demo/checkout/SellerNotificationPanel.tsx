@@ -34,6 +34,9 @@ export function SellerNotificationPanel({ program, order }: { program: PublicPro
       {notifications.length === 0 ? (
         <div className="seller-empty">
           <p>まだ通知はありません。</p>
+          {!awaiting && !order.number && (
+            <p className="hint">注文が作成されていないため、販売者への通知はありません（デモ）。</p>
+          )}
           {awaiting && (
             <p className="hint">
               コンビニ決済は支払い待ちのため、販売者への通知はまだ送られていません。本番では、購入者の支払い（入金）が確認された後に通知します。
@@ -72,7 +75,7 @@ export function SellerNotificationPanel({ program, order }: { program: PublicPro
         <dt>プログラム</dt>
         <dd>{program.title}</dd>
         <dt>注文番号</dt>
-        <dd className="demo-mono">{order.number}</dd>
+        <dd className="demo-mono">{order.number ?? '（未発行）'}</dd>
         <dt>購入日時</dt>
         <dd>{fmt(order.createdAt)}</dd>
         {order.method === 'konbini' && order.paidAt && (

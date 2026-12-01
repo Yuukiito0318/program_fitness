@@ -11,12 +11,7 @@ export type CurrentUser = {
   /** YYYY-MM */
   training_started_on: string
   training_years: number
-  seller_requirements: {
-    age: { required: number; met: boolean }
-    training_years: { required: number; met: boolean }
-    identity_verification: { status: 'not_available' }
-    self_declared_requirements_met: boolean
-  }
+  seller_requirements: import('./program').SellerRequirements
   created_at: string
 }
 

@@ -35,6 +35,8 @@ export type BuyerRefund = {
 export type Purchase = {
   id: number
   order_number: string
+  /** For reporting from the purchased view (null if the program was deleted) */
+  program_id: number | null
   title: string
   price: number | null
   payment_method: 'card' | 'konbini'
@@ -50,6 +52,10 @@ export type Purchase = {
     can_request: boolean
     request: BuyerRefund | null
   }
+  /** Why the program cannot be viewed (null while viewable). The operator's suspension reason is never included. */
+  view_blocked_reason: string | null
+  /** Short review status (details: GET /api/my/purchases/:id/review) */
+  review: { posted: boolean; can_post: boolean; code: string | null; message: string | null; available_on: string }
   /** Only in the detail response, and only while viewable */
   content?: {
     days: {
@@ -59,7 +65,6 @@ export type Purchase = {
     }[]
   }
   watermark?: { nickname: string | null; order_suffix: string }
-  view_blocked_reason?: string
 }
 
 export type SellerRefundRequest = {

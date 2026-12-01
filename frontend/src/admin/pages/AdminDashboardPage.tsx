@@ -4,7 +4,7 @@ import { Alert } from '../../components/Form'
 import { api, ApiError } from '../../lib/api'
 import type { AdminDashboard } from '../types'
 
-// ダッシュボード（今回はユーザー数のみ。取引・決済・対応待ちは未実装）
+// ダッシュボード（ユーザー数、対応待ちの問い合わせ・通報・返金審査の件数。取引・決済の欄は未実装）
 export function AdminDashboardPage() {
   const [data, setData] = useState<AdminDashboard | null>(null)
   const [error, setError] = useState('')
@@ -28,6 +28,12 @@ export function AdminDashboardPage() {
           <>
             <Stat label="未対応の問い合わせ" value={data.inquiries.open} to="/admin/inquiries?status=open" warn />
             <Stat label="対応中の問い合わせ" value={data.inquiries.in_progress} to="/admin/inquiries?status=in_progress" />
+          </>
+        )}
+        {data?.reports && (
+          <>
+            <Stat label="未対応の通報" value={data.reports.open} to="/admin/reports?status=open" warn />
+            <Stat label="対応中の通報" value={data.reports.in_progress} to="/admin/reports?status=in_progress" />
           </>
         )}
         {data?.refunds && (
