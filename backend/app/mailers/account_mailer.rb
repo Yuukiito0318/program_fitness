@@ -43,7 +43,37 @@ class AccountMailer < ApplicationMailer
     mail subject: "【program fitness】アカウントの利用停止解除のお知らせ", to: user.email_address
   end
 
+  # 本人の退会の完了（F3）：完了したこと・退会日時・保存期間とその後の削除・心当たりがない場合の問い合わせ先。
+  # email: the address at the time of the withdrawal (passed explicitly; the mail is sent in the background).
+  def account_withdrawn(user, email)
+    @user = user
+    @withdrawn_at = user.withdrawn_at
+    @retention_label = retention_label
+    @support_contact = support_contact
+    mail subject: "【program fitness】退会手続きが完了しました", to: email
+  end
+
+  # 運営による退会処理：本人へ通知（W10）。Like a suspension notice: the reason, what happens, and the contact.
+  # email: the address at the time of the withdrawal (passed explicitly; the mail is sent in the background).
+  def account_withdrawn_by_admin(user, reason, email)
+    @user = user
+    @reason = reason
+    @withdrawn_at = user.withdrawn_at
+    @retention_label = retention_label
+    @support_contact = support_contact
+    mail subject: "【program fitness】アカウントの退会処理のお知らせ", to: email
+  end
+
   private
+    def retention_label
+      period = User.withdrawn_retention_period
+      parts = period.parts
+      return "#{parts[:years]}年" if parts.keys == [ :years ]
+      return "#{parts[:months]}か月" if parts.keys == [ :months ]
+
+      "#{(period / 1.day).round}日"
+    end
+
     # Contact shown in account notices. SUPPORT_CONTACT (backend/.env) overrides it; otherwise the
     # no-login contact form, which suspended users can use (policy 8).
     def support_contact

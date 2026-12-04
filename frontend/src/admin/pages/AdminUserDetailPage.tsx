@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import { Alert, Field, TextAreaField } from '../../components/Form'
 import { api, ApiError, type FieldErrors } from '../../lib/api'
 import { formatDate, formatDateTime } from '../format'
-import { ACCOUNT_STATUS_LABELS, type AdminUserDetail, type Suspension } from '../types'
+import { ACCOUNT_STATUS_BADGE, ACCOUNT_STATUS_LABELS, type AdminUserDetail, type Suspension, type Withdrawal } from '../types'
 
 type Loaded = { key: string; user?: AdminUserDetail; error?: string }
 
@@ -49,15 +49,20 @@ export function AdminUserDetailPage() {
         <h1>
           {user.nickname ?? '（ニックネーム未設定）'} <span className="muted">#{user.id}</span>
         </h1>
-        <span className={user.status === 'suspended' ? 'badge ng' : 'badge ok'}>{ACCOUNT_STATUS_LABELS[user.status]}</span>
+        <span className={ACCOUNT_STATUS_BADGE[user.status]}>{ACCOUNT_STATUS_LABELS[user.status]}</span>
       </div>
       <Alert kind="success">{flash}</Alert>
+
+      {user.withdrawal && <WithdrawalRecord withdrawal={user.withdrawal} />}
 
       <div className="admin-columns">
         <section className="card">
           <h2>プロフィール</h2>
+          {user.status === 'erased' && (
+            <p className="muted">保存期間を過ぎたため、個人情報（メールアドレス・ニックネーム・生年月日など）は削除済みです。</p>
+          )}
           <dl className="details">
-            {user.personal_info_visible ? (
+            {user.status === 'erased' ? null : user.personal_info_visible ? (
               <>
                 <dt>メールアドレス</dt>
                 <dd className="break">{user.email_address}</dd>
@@ -78,7 +83,11 @@ export function AdminUserDetailPage() {
             <dd>{formatDateTime(user.registered_at)}</dd>
             <dt>トレーニング歴</dt>
             <dd>
-              {user.training_started_on.replace('-', '年')}月から（{user.training_years}年）
+              {user.training_started_on ? (
+                `${user.training_started_on.replace('-', '年')}月から（${user.training_years}年）`
+              ) : (
+                <span className="muted">—</span>
+              )}
             </dd>
             <dt>自己紹介</dt>
             <dd className="pre-wrap">{user.bio || <span className="muted">未設定</span>}</dd>
@@ -106,7 +115,7 @@ export function AdminUserDetailPage() {
               {user.programs.admin_suspended} / 下書き {user.programs.draft}）
             </dd>
           </dl>
-          <div className="button-row">
+          <div className="button-row button-row-wrap">
             <Link className="button secondary small" to={`/admin/orders?buyer_id=${user.id}`}>
               購入履歴（デモ注文）
             </Link>
@@ -137,7 +146,7 @@ export function AdminUserDetailPage() {
             <dt>このユーザーが出した通報</dt>
             <dd>{user.reports.submitted}件</dd>
           </dl>
-          <div className="button-row">
+          <div className="button-row button-row-wrap">
             <Link className="button secondary small" to={`/admin/reports?reported_user_id=${user.id}`}>
               このユーザーに関する通報
             </Link>
@@ -148,7 +157,12 @@ export function AdminUserDetailPage() {
         </section>
       </div>
 
-      {!user.can_manage ? (
+      {user.withdrawal ? (
+        <section className="card">
+          <h2>アカウント停止・解除・退会処理</h2>
+          <p className="muted">退会済みのため、停止・解除・退会処理はできません。</p>
+        </section>
+      ) : !user.can_manage ? (
         <section className="card">
           <h2>アカウント停止・解除</h2>
           {user.active_suspension && (
@@ -164,6 +178,16 @@ export function AdminUserDetailPage() {
       ) : (
         <SuspendForm userId={user.id} onDone={reload} />
       )}
+
+      {!user.withdrawal &&
+        (user.can_manage ? (
+          <WithdrawForm userId={user.id} blockers={user.withdrawal_blockers} published={user.programs.published} onDone={reload} />
+        ) : (
+          <section className="card">
+            <h2>退会処理</h2>
+            <p className="muted">あなたには退会処理を行う権限がありません（ユーザーの停止・解除と同じ権限が必要です）。</p>
+          </section>
+        ))}
 
       <section className="card">
         <h2>停止履歴</h2>
@@ -193,6 +217,106 @@ export function AdminUserDetailPage() {
         )}
       </section>
     </>
+  )
+}
+
+// 退会の記録（W10）：いつ・本人か運営か・運営の理由と処理者・個人情報の削除予定（W7, W8）
+function WithdrawalRecord({ withdrawal: w }: { withdrawal: Withdrawal }) {
+  return (
+    <section className="card withdrawal-record">
+      <h2>退会</h2>
+      <dl className="details">
+        <dt>退会日時</dt>
+        <dd>{formatDateTime(w.withdrawn_at)}</dd>
+        <dt>種類</dt>
+        <dd>{w.kind_label}</dd>
+        {w.kind === 'admin' && (
+          <>
+            <dt>処理者</dt>
+            <dd>{w.withdrawn_by ?? '—'}</dd>
+            <dt>理由</dt>
+            <dd className="pre-wrap">{w.reason}</dd>
+          </>
+        )}
+        <dt>個人情報・メモ</dt>
+        <dd>
+          {w.personal_data_erased_at
+            ? `削除済み（${formatDateTime(w.personal_data_erased_at)}）`
+            : `保存期間中（${formatDateTime(w.personal_data_erasable_at)} 以降に削除）`}
+        </dd>
+      </dl>
+    </section>
+  )
+}
+
+// 運営の退会処理（W10）：理由は必須・確認ダイアログあり。返金審査中は行えない（W3）。
+function WithdrawForm({ userId, blockers, published, onDone }: {
+  userId: number
+  blockers: string[]
+  published: number
+  onDone: (msg: string) => void
+}) {
+  const [reason, setReason] = useState('')
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!window.confirm(
+      'このユーザーの退会処理を行いますか？\n' +
+        'ログイン中の端末はすべてログアウトされ、今後ログインできなくなります。販売中のプログラムは販売停止になり、本人にメールで通知されます。\nこの操作は取り消せません。',
+    )) return
+    setBusy(true)
+    setErrors({})
+    setMessage('')
+    try {
+      const data = await api.post<{ message: string }>(`/api/admin/users/${userId}/withdrawal`, { reason })
+      onDone(data.message)
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrors(err.fieldErrors)
+        setMessage(err.message)
+      } else setMessage('退会処理を行えませんでした。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="card form danger-zone" onSubmit={handleSubmit} noValidate>
+      <h2>退会処理</h2>
+      <ul className="hint-list">
+        <li>すべての端末でログアウトされ、ログイン・購入したプログラムとトレーニングメモの閲覧ができなくなります。</li>
+        <li>販売中のプログラム（現在 {published}件）は販売停止になります。購入済みの方は購入時点の内容を引き続き閲覧できます。</li>
+        <li>レビュー・デモ注文・返金・通報などの記録は残ります。返金は行われません。</li>
+        <li>個人情報とトレーニングメモは保存期間（1か所の設定値）を過ぎると自動で削除されます。</li>
+      </ul>
+      {blockers.length > 0 ? (
+        <Alert kind="error">
+          {blockers.map((b) => (
+            <p key={b}>{b}</p>
+          ))}
+        </Alert>
+      ) : (
+        <>
+          <Alert kind="error">{message}</Alert>
+          <TextAreaField
+            label="退会処理の理由（必須）"
+            name="reason"
+            rows={3}
+            maxLength={1000}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            errors={errors}
+            hint="本人への通知メールにそのまま記載され、操作履歴にも残ります。"
+          />
+          <button type="submit" className="button danger-solid" disabled={busy || !reason.trim()}>
+            {busy ? '処理中…' : '退会処理を行う'}
+          </button>
+        </>
+      )}
+    </form>
   )
 }
 

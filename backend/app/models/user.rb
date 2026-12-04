@@ -33,10 +33,48 @@ class User < ApplicationRecord
   has_many :refund_requests, foreign_key: :buyer_id, inverse_of: :buyer, dependent: :restrict_with_exception
   has_many :sales_refund_requests, class_name: "RefundRequest", foreign_key: :seller_id, inverse_of: :seller,
                                    dependent: :nullify
+  # 通知 (N1-N9): the user's own notifications and their read / hidden state of announcements.
+  has_many :notifications, dependent: :delete_all
+  has_many :announcement_receipts, dependent: :delete_all
+
+  # 退会 (withdrawal, W2-W10): see UserWithdrawal (the withdrawal itself) and WithdrawnUserPurge (erasure after the
+  # retention period). A withdrawn user cannot log in, reset the password or verify the email; the row is kept so
+  # orders, refunds, reviews and reports keep their user. Others see "退会したユーザー" instead of the nickname.
+  WITHDRAWN_DISPLAY_NAME = "退会したユーザー".freeze
+  # Shown where a withdrawn user's personal data has been erased (operator screens, report snapshots: F1 / F5).
+  ERASED_DISPLAY_NAME = "退会したユーザー（個人情報削除済み）".freeze
+  WITHDRAWAL_KINDS = { "self" => "本人の退会", "admin" => "運営の退会処理" }.freeze
+  belongs_to :withdrawn_by, class_name: "AdminUser", optional: true
 
   # Users whose account is currently suspended (停止中) / not suspended.
   scope :suspended, -> { where(id: AccountSuspension.in_effect.select(:user_id)) }
   scope :not_suspended, -> { where.not(id: AccountSuspension.in_effect.select(:user_id)) }
+  scope :withdrawn, -> { where.not(withdrawn_at: nil) }
+  scope :not_withdrawn, -> { where(withdrawn_at: nil) }
+
+  # Retention period of a withdrawn user's personal data and training logs (W7). One setting:
+  # config.x.withdrawn_user_retention_period (config/application.rb).
+  def self.withdrawn_retention_period
+    Rails.application.config.x.withdrawn_user_retention_period
+  end
+
+  def withdrawn?
+    withdrawn_at.present?
+  end
+
+  def personal_data_erased?
+    personal_data_erased_at.present?
+  end
+
+  # When the personal data is erased (W8): withdrawn_at + the retention period.
+  def personal_data_erasable_at
+    withdrawn_at && withdrawn_at + self.class.withdrawn_retention_period
+  end
+
+  # The name other users see (public program pages, reviews, purchased view): never the nickname of a withdrawn user.
+  def display_nickname
+    withdrawn? ? WITHDRAWN_DISPLAY_NAME : nickname
+  end
 
   def active_suspension
     account_suspensions.in_effect.first
@@ -67,11 +105,13 @@ class User < ApplicationRecord
   validates :password, length: { minimum: PASSWORD_MIN_LENGTH }, allow_nil: true
   validates :nickname, length: { maximum: NICKNAME_MAX_LENGTH }
   validates :bio, length: { maximum: BIO_MAX_LENGTH }
-  validates :birth_date, presence: true
-  validates :training_started_on, presence: true
+  # Cleared only when a withdrawn user's personal data is erased (W8).
+  validates :birth_date, presence: true, unless: :personal_data_erased?
+  validates :training_started_on, presence: true, unless: :personal_data_erased?
   validate :birth_date_not_in_future
   validate :training_started_on_is_valid
   validate :identity_verification_demo_only_in_demo_environment
+  validates :withdrawal_kind, inclusion: { in: WITHDRAWAL_KINDS.keys }, allow_nil: true
 
   def email_verified?
     email_verified_at.present?

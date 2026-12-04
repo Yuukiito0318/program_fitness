@@ -272,11 +272,21 @@ export type AdminInquiryListResponse = {
   total_pages: number
 }
 
-export type AccountStatus = 'active' | 'suspended'
+/** withdrawn = 退会済み（保存期間中）, erased = 退会済み（個人情報削除済み, W8） */
+export type AccountStatus = 'active' | 'suspended' | 'withdrawn' | 'erased'
 
 export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
   active: '利用中',
   suspended: '停止中',
+  withdrawn: '退会済み',
+  erased: '退会済み（個人情報削除済み）',
+}
+
+export const ACCOUNT_STATUS_BADGE: Record<AccountStatus, string> = {
+  active: 'badge ok',
+  suspended: 'badge ng',
+  withdrawn: 'badge pending',
+  erased: 'badge pending',
 }
 
 export type AdminUserRow = {
@@ -284,11 +294,25 @@ export type AdminUserRow = {
   nickname: string | null
   registered_at: string
   email_verified: boolean
-  training_years: number
+  /** null after the personal data was erased */
+  training_years: number | null
   seller_requirements_met: boolean
   status: AccountStatus
-  /** Only for operators with personal info access */
-  email_address?: string
+  withdrawn_at: string | null
+  /** Only for operators with personal info access (null after the personal data was erased) */
+  email_address?: string | null
+}
+
+/** 退会の記録（W10） */
+export type Withdrawal = {
+  withdrawn_at: string
+  kind: 'self' | 'admin'
+  kind_label: string
+  /** The operator's reason (admin only) */
+  reason: string | null
+  withdrawn_by: string | null
+  personal_data_erasable_at: string
+  personal_data_erased_at: string | null
 }
 
 export type Suspension = {
@@ -308,7 +332,11 @@ export type Suspension = {
 
 export type AdminUserDetail = AdminUserRow & {
   bio: string | null
-  training_started_on: string
+  /** YYYY-MM; null after the personal data was erased */
+  training_started_on: string | null
+  withdrawal: Withdrawal | null
+  /** Why the operator cannot withdraw the user now (W3: refund under review); empty when it can be done */
+  withdrawal_blockers: string[]
   seller_requirements: {
     age: { required: number; met: boolean }
     training_years: { required: number; met: boolean }
@@ -329,8 +357,32 @@ export type AdminUserDetail = AdminUserRow & {
   /** Whether the current operator may suspend / unsuspend */
   can_manage: boolean
   /** Only for operators with personal info access */
-  birth_date?: string
-  age?: number
+  birth_date?: string | null
+  age?: number | null
+}
+
+/** お知らせ配信（N5-N7） */
+export type AdminAnnouncement = {
+  id: number
+  title: string
+  status: 'draft' | 'published'
+  status_label: string
+  published_at: string | null
+  /** Title / body changed after publishing (shown to users as 「更新：日時」) */
+  content_updated_at: string | null
+  updated_at: string
+  created_by: string
+  updated_by: string
+  /** Detail only */
+  body?: string
+}
+
+export type AdminAnnouncementListResponse = {
+  announcements: AdminAnnouncement[]
+  total: number
+  page: number
+  per_page: number
+  total_pages: number
 }
 
 export type AdminUserListResponse = {

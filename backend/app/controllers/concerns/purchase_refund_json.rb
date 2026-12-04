@@ -12,6 +12,8 @@ module PurchaseRefundJson
         # For reporting the program from the purchased view (nil if the program was deleted). Not a user id.
         program_id: access.program_id,
         title: access.title,
+        # The seller at purchase time, by nickname only; "退会したユーザー" after the seller withdrew (W5).
+        seller: purchase_seller_json(access.seller),
         price: access.price,
         payment_method: access.payment_method,
         payment_method_label: access.payment_method_label,
@@ -33,9 +35,15 @@ module PurchaseRefundJson
       }
     end
 
+    def purchase_seller_json(seller)
+      return { nickname: nil, withdrawn: false } unless seller
+
+      { nickname: seller.display_nickname, withdrawn: seller.withdrawn? }
+    end
+
     # Why the buyer cannot view the program. The operator's suspension reason is never shown to buyers (M3).
     def view_blocked_reason(access)
-      return "閲覧権限が取り消されています（開発用デモアクセス）。" if access.revoked_at
+      return "閲覧権限が取り消されています（デモ注文）。" if access.revoked_at
       return "返金が完了したため、このプログラムは閲覧できません。" if access.refund_request&.refunded?
       return "運営により公開が停止されたため閲覧できません。" if access.program_admin_suspended?
       if access.view_blocked_by_refund?

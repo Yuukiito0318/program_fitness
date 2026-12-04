@@ -13,6 +13,14 @@
   margin-bottom: 12px;
 }
 
+/* Phones: program and date filters one per line, so the select and the date input are not cramped */
+@media (max-width: 420px) {
+  .training-filters .field-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
 .training-filters .field input {
   width: 100%;
   min-height: 44px;

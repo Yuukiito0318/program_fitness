@@ -37,6 +37,11 @@ module Backend
     # Database timestamps are still stored in UTC.
     config.time_zone = "Tokyo"
 
+    # 退会者の個人情報・トレーニングメモの保存期間（W7）。この期間を過ぎると WithdrawnUserPurge が個人情報を消し、
+    # メモを削除する（W8）。The single setting for the retention period. The legally required period is not confirmed
+    # yet (README: 要確認). Tests change it to check that the purge follows it.
+    config.x.withdrawn_user_retention_period = 1.year
+
     config.i18n.default_locale = :ja
     config.i18n.available_locales = %i[ja en]
     # config.eager_load_paths << Rails.root.join("extras")

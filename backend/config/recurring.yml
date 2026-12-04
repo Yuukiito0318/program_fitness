@@ -1,0 +1,20 @@
+# Recurring tasks run by Solid Queue's scheduler (bin/jobs).
+#
+# purge_withdrawn_users (W8): erases the personal data and deletes the training logs of withdrawn users whose
+# retention period (config.x.withdrawn_user_retention_period) has passed. Same as `rails withdrawn_users:purge`.
+# Daily at 4:00 Japan time (assumption: a quiet time of day; any time works because the job is idempotent).
+#
+# No tasks in the test environment (tests call the job / the rake task directly).
+development:
+  purge_withdrawn_users:
+    class: WithdrawnUserPurgeJob
+    schedule: every day at 4am Asia/Tokyo
+
+# Production hosting is not decided yet (README: 未確定). The schedule is ready for when bin/jobs runs there.
+production:
+  purge_withdrawn_users:
+    class: WithdrawnUserPurgeJob
+    schedule: every day at 4am Asia/Tokyo
+  clear_solid_queue_finished_jobs:
+    command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
+    schedule: every hour at minute 12

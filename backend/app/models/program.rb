@@ -273,6 +273,18 @@ class Program < ApplicationRecord
     end
   end
 
+  # 退会 (W4): published → suspended when the seller withdraws (UserWithdrawal). Recorded as actor_type "withdrawal".
+  # Existing buyers keep their purchase-time content (W5). Other statuses are left as they are (drafts, programs the
+  # seller had already suspended, and programs suspended by an operator stay as they are).
+  def suspend_for_withdrawal!(admin: nil)
+    with_lock do
+      return false unless published?
+
+      change_status!("suspended", user, actor_type: "withdrawal", admin_user: admin)
+      true
+    end
+  end
+
   # The event that put the program into the current operator suspension (reason / time for the seller).
   def current_admin_suspension
     return nil unless admin_suspended?

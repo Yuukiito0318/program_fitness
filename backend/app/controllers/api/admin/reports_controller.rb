@@ -39,6 +39,8 @@ module Api
         from = @report.status
         @report.change_status!(admin: current_admin, to: params[:status].to_s, note: params[:note])
         audit!("update_report", @report, { from: from, to: @report.status, note: @report.events.last&.note })
+        # 通知（N1）: the reporter, when handling is over (resolved / no_action look the same: R7)
+        Notifier.report_closed(@report) if Report::NOTE_REQUIRED.include?(@report.status)
         render json: { message: "対応状況を「#{@report.status_label}」に変更しました。", report: detail_json(@report.reload) }
       rescue Report::InvalidTransition => e
         render json: { error: e.message }, status: :conflict
@@ -87,9 +89,7 @@ module Api
         end
 
         def user_json(user)
-          json = { id: user.id, nickname: user.nickname, suspended: user.suspended? }
-          json[:email_address] = user.email_address if current_admin.personal_info_access?
-          json
+          admin_user_ref(user, with_suspended: true) # F5: withdrawn / erased users are shown as such (BaseController)
         end
 
         def summary_json(report)

@@ -84,9 +84,7 @@ module Api
         def user_json(user)
           return nil unless user
 
-          json = { id: user.id, nickname: user.nickname }
-          json[:email_address] = user.email_address if current_admin.personal_info_access?
-          json
+          admin_user_ref(user) # F5: withdrawn / erased users are shown as such (BaseController)
         end
 
         def summary_json(review)

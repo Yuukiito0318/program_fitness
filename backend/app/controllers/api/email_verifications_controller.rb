@@ -8,6 +8,8 @@ module Api
 
     def create
       user = User.find_by_token_for(:email_verification, params[:token].to_s)
+      # A link sent before the withdrawal no longer works (W7): treated as an invalid link.
+      user = nil if user&.withdrawn?
 
       if user&.suspended?
         render json: { error: ACCOUNT_SUSPENDED_MESSAGE, code: "account_suspended" }, status: :forbidden

@@ -22,6 +22,7 @@ module Api
         request.decide!(admin: current_admin, decision: decision, reason: params[:decision_reason].to_s)
         audit!("decide_refund_request", request, { decision: decision, exception: request.exception?,
                                                    decision_reason: request.decision_reason })
+        Notifier.refund_decided(request) # 通知（N1）: result to the buyer and the seller (no decision reason)
         message = decision == "approved" ? "承認しました。返金完了（デモ）として記録しました。実際の返金処理は行っていません。" : "却下しました。購入者の閲覧権限を回復しました。"
         render json: { message: message }
       rescue RefundRequest::InvalidTransition => e

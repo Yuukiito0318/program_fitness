@@ -32,6 +32,22 @@
   font-weight: 600;
 }
 
+/* Unread count next to 「通知」 (N3) */
+.nav-badge {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ng);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  vertical-align: 1px;
+}
+
 .page {
   max-width: 640px;
   margin: 0 auto;
@@ -277,12 +293,27 @@ h2 {
   flex: 1;
 }
 
+/* Rows with longer labels: each label stays on one line. Buttons sit side by side when they fit,
+   otherwise each takes its own full-width line (e.g. at 375px). */
+.button-row.button-row-wrap {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.button-row.button-row-wrap .button {
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+
 /* ---------- Programs ---------- */
+/* Heading + button: side by side when both fit; otherwise the button moves under the heading,
+   so neither is squeezed into two lines (e.g. 「返金審査（デモ）」 at 375px). */
 .page-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
   margin-bottom: 16px;
 }
 
@@ -292,6 +323,7 @@ h2 {
 
 .page-title-row .button {
   margin-top: 0;
+  white-space: nowrap;
 }
 
 .program-list {
@@ -446,6 +478,13 @@ h2 {
   border-color: var(--ng);
 }
 
+/* Irreversible user actions (e.g. 退会する). Same look as the operator screens' .danger-solid. */
+.button.danger-solid {
+  background: var(--ng);
+  border-color: var(--ng);
+  color: #fff;
+}
+
 .exercise {
   margin: 12px 0;
   padding: 12px;
@@ -456,8 +495,13 @@ h2 {
 
 .field-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …): the two columns stay inside the card even when a date input / select is wider than half */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.field-row > * {
+  min-width: 0;
 }
 
 .field-grid {

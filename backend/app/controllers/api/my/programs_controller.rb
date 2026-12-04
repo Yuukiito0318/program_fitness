@@ -91,17 +91,41 @@ module Api
           end
         end
 
+        # Rows where nothing was entered are skipped, so a draft can be saved with only a title
+        # (the new-program form starts with one empty day and exercise). Partly filled rows are kept and validated.
+        # The index each row had in the request is remembered so errors point at the right form field.
         def replace_days(program, days)
           program.days.each(&:mark_for_destruction)
+          @request_index = {}.compare_by_identity
+          position = 0
           days.each_with_index do |day_params, i|
-            day = program.days.build(position: i + 1, name: day_params[:name].to_s, note: day_params[:note])
-            Array(day_params[:exercises]).first(ProgramDay::MAX_EXERCISES + 1).each_with_index do |ex, j|
-              day.exercises.build(
-                position: j + 1, name: ex[:name].to_s, sets: ex[:sets], reps: ex[:reps],
+            exercises = Array(day_params[:exercises]).first(ProgramDay::MAX_EXERCISES + 1)
+                                                     .each_with_index.reject { |ex, _| blank_exercise?(ex) }
+            next if exercises.empty? && blank_values?(day_params[:name], day_params[:note])
+
+            position += 1
+            day = program.days.build(position: position, name: day_params[:name].to_s, note: day_params[:note])
+            @request_index[day] = i
+            exercises.each_with_index do |(ex, j), k|
+              exercise = day.exercises.build(
+                position: k + 1, name: ex[:name].to_s, sets: ex[:sets], reps: ex[:reps],
                 weight: ex[:weight], rest: ex[:rest], note: ex[:note]
               )
+              @request_index[exercise] = j
             end
           end
+        end
+
+        def blank_exercise?(ex)
+          blank_values?(*ex.values_at(:name, :sets, :reps, :weight, :rest, :note))
+        end
+
+        def blank_values?(*values)
+          values.all? { |v| v.to_s.strip.empty? }
+        end
+
+        def request_index(record, fallback)
+          @request_index&.fetch(record, nil) || fallback
         end
 
         # Errors keyed by field path, e.g. "title", "days.0.name", "days.1.exercises.2.sets".
@@ -112,13 +136,15 @@ module Api
 
             errors[error.attribute.to_s] << error.full_message
           end
-          program.active_days.each_with_index do |day, i|
+          program.active_days.each_with_index do |day, day_index|
+            i = request_index(day, day_index)
             day.errors.each do |error|
               next if error.attribute.to_s.start_with?("exercises")
 
               errors["days.#{i}.#{error.attribute}"] << error.full_message
             end
-            day.active_exercises.each_with_index do |exercise, j|
+            day.active_exercises.each_with_index do |exercise, exercise_index|
+              j = request_index(exercise, exercise_index)
               exercise.errors.each do |error|
                 errors["days.#{i}.exercises.#{j}.#{error.attribute}"] << error.full_message
               end

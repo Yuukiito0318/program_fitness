@@ -1,9 +1,35 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { UnreadCountProvider, useUnreadCount } from '../notifications/UnreadCount'
+import { unreadBadge } from '../types/notification'
 import { useMenuToggle } from './useMenuToggle'
 
 // Header menu: a row of links on wide screens; a hamburger menu (≡) at 900px and below (App.css).
 export function Layout() {
+  return (
+    <UnreadCountProvider>
+      <LayoutInner />
+    </UnreadCountProvider>
+  )
+}
+
+// 「通知」 with the unread count (N3): no number for 0, 99+ for many.
+function NotificationsNavLink() {
+  const { count } = useUnreadCount()
+  const badge = unreadBadge(count)
+  return (
+    <NavLink to="/notifications" aria-label={badge ? `通知（未読 ${count}件）` : '通知'}>
+      通知
+      {badge && (
+        <span className="nav-badge" aria-hidden="true">
+          {badge}
+        </span>
+      )}
+    </NavLink>
+  )
+}
+
+function LayoutInner() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const menu = useMenuToggle<HTMLElement>()
@@ -41,6 +67,7 @@ export function Layout() {
               <NavLink to="/purchases">購入履歴</NavLink>
               <NavLink to="/my/favorites">お気に入り</NavLink>
               <NavLink to="/my/programs">マイプログラム</NavLink>
+              <NotificationsNavLink />
               <NavLink to="/profile">マイページ</NavLink>
               <button type="button" className="link-button" onClick={handleLogout}>
                 ログアウト

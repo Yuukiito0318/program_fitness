@@ -23,7 +23,7 @@ export function PurchaseListPage() {
     <>
       <h1>購入履歴</h1>
       <p className="demo-note">
-        デモです。購入は開発用のデモ購入で、実際の決済・返金は行われません。カード情報・口座情報は扱いません。
+        デモです。購入はデモ注文で、実際の決済・返金は行われません。カード情報・口座情報は扱いません。
       </p>
       <Alert kind="error">{error}</Alert>
       {purchases === null && !error && <p className="muted">読み込み中…</p>}
@@ -78,7 +78,7 @@ export function PurchaseListPage() {
                 )}
               </dd>
             </dl>
-            <div className="button-row">
+            <div className="button-row button-row-wrap">
               <Link className="button secondary small" to={`/purchases/${p.id}`}>
                 {p.viewable ? 'プログラムを見る' : '詳細を見る'}
               </Link>

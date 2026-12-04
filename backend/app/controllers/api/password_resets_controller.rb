@@ -10,8 +10,8 @@ module Api
 
     def create
       user = User.find_by(email_address: params[:email_address].to_s.strip.downcase)
-      # Suspended accounts cannot use member features: no reset email (the response stays the same).
-      AccountMailer.password_reset(user).deliver_later if user && !user.suspended?
+      # Suspended and withdrawn accounts (W7) cannot use member features: no reset email (the response stays the same).
+      AccountMailer.password_reset(user).deliver_later if user && !user.suspended? && !user.withdrawn?
 
       # Same response whether or not the address is registered (no account probing).
       render json: { message: "登録済みのメールアドレスの場合、パスワード再設定の案内を送信しました。" }
@@ -19,6 +19,8 @@ module Api
 
     def update
       user = User.find_by_token_for(:password_reset, params[:token].to_s)
+      # A link sent before the withdrawal no longer works (W7): treated as an invalid link.
+      user = nil if user&.withdrawn?
       unless user
         return render json: { error: "再設定リンクが無効か、有効期限が切れています。" }, status: :unprocessable_content
       end

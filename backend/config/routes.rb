@@ -28,6 +28,7 @@ Rails.application.routes.draw do
       resource :dashboard, only: :show                                 # /api/admin/dashboard
       resources :users, only: %i[index show] do                        # /api/admin/users
         resource :suspension, only: %i[create destroy]                 # /api/admin/users/:user_id/suspension
+        resource :withdrawal, only: :create                            # /api/admin/users/:user_id/withdrawal (退会処理, W10)
       end
       resources :inquiries, only: %i[index show update] do             # /api/admin/inquiries
         resources :replies, only: :create, controller: "inquiry_replies"   # /api/admin/inquiries/:inquiry_id/replies
@@ -52,6 +53,10 @@ Rails.application.routes.draw do
       end
       resources :news, only: %i[index show create update] do           # /api/admin/news
         resource :publication, only: %i[create destroy], controller: "news_publications"  # /api/admin/news/:news_id/publication
+      end
+      # お知らせ配信 (N5-N7): every enabled operator. Draft → publish; editable after publishing. No delete / unpublish.
+      resources :announcements, only: %i[index show create update] do  # /api/admin/announcements
+        resource :publication, only: :create, controller: "announcement_publications"  # /api/admin/announcements/:announcement_id/publication
       end
     end
 
@@ -81,7 +86,20 @@ Rails.application.routes.draw do
       end
       # Training logs (トレーニングメモ). Own records only.
       resources :training_programs, only: :index                        # /api/my/training_programs
-      resources :training_logs, only: %i[index show create update destroy]  # /api/my/training_logs
+      resources :training_logs, only: %i[index show create update destroy] do  # /api/my/training_logs
+        get :export, on: :collection                                     # /api/my/training_logs/export (CSV, W1)
+      end
+      # 通知 (N1-N9): own notifications mixed with announcements
+      resources :notifications, only: %i[index destroy] do              # /api/my/notifications
+        get :unread_count, on: :collection                               # /api/my/notifications/unread_count
+        post :read_all, on: :collection                                  # /api/my/notifications/read_all
+        post :read, on: :member                                          # /api/my/notifications/:id/read
+      end
+      resources :announcements, only: %i[show destroy] do               # /api/my/announcements/:id (published only)
+        post :read, on: :member                                          # /api/my/announcements/:id/read
+      end
+      # 退会（本人）: GET = whether it can be done and what happens / POST = withdraw (password required)
+      resource :withdrawal, only: %i[show create]                       # /api/my/withdrawal
       # Demo order created when the checkout DEMO completes (development / test only; 404 elsewhere)
       resources :demo_orders, only: :create                             # POST /api/my/demo_orders
       # Demo purchases (purchase history / purchased-program view) and refund requests (demo: state only)

@@ -1,0 +1,37 @@
+/* ---------- 退会 ---------- */
+.withdrawal-effects ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.withdrawal-effects li {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+
+.withdrawal-program-list {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.withdrawal-agree {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 4px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.withdrawal-agree input {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.danger-zone {
+  border-color: var(--ng);
+}

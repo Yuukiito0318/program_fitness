@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { Alert } from '../components/Form'
-import { api, ApiError } from '../lib/api'
+import { api, ApiError, apiUrl } from '../lib/api'
 import type { CurrentUser, MessageResponse } from '../types/user'
 
 export function ProfilePage() {
@@ -60,7 +60,7 @@ export function ProfilePage() {
       <section className="card">
         <h2>購入・返金（デモ）</h2>
         <p className="hint">購入したプログラムの確認と返金申請、販売したプログラムへの返金申請の確認ができます。</p>
-        <div className="button-row">
+        <div className="button-row button-row-wrap">
           <Link className="button secondary" to="/purchases">
             購入履歴
           </Link>
@@ -73,7 +73,7 @@ export function ProfilePage() {
       <section className="card">
         <h2>お問い合わせ・通報</h2>
         <p className="hint">運営へのお問い合わせと、これまでのお問い合わせ・返信、通報した内容の対応状況を確認できます。</p>
-        <div className="button-row">
+        <div className="button-row button-row-wrap">
           <Link className="button secondary" to="/inquiries">
             お問い合わせ一覧
           </Link>
@@ -82,9 +82,29 @@ export function ProfilePage() {
           </Link>
         </div>
       </section>
+
+      <section className="card">
+        <h2>トレーニングメモのダウンロード</h2>
+        <p className="hint">
+          これまでのトレーニングメモを CSV ファイル（Excel で開けます）でダウンロードできます。退会すると、メモは閲覧できなくなります。
+        </p>
+        <a className="button secondary" href={TRAINING_LOG_CSV_URL} download>
+          トレーニングメモを CSV でダウンロード
+        </a>
+      </section>
+
+      <section className="card">
+        <h2>退会</h2>
+        <p className="hint">退会すると、ログイン・購入したプログラムとトレーニングメモの閲覧ができなくなります。</p>
+        <Link className="button danger-outline" to="/withdrawal">
+          退会について確認する
+        </Link>
+      </section>
     </>
   )
 }
+
+const TRAINING_LOG_CSV_URL = apiUrl('/api/my/training_logs/export')
 
 // Spec: プロフィールで販売条件の確認状態を表示する。
 // Seller conditions: 18歳以上・トレーニング歴3年以上・メール確認済み（S2）・本人確認済み。

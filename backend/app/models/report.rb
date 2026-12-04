@@ -127,6 +127,12 @@ class Report < ApplicationRecord
       raise NotReportable.new("通報するユーザーの手がかりを選んでください。", status: :unprocessable_content)
     end
     raise NotReportable.new("自分自身は通報できません。", status: :forbidden) if user.id == reporter.id
+    # F6: a withdrawn user can no longer be reported as a user (the account cannot be used any more). Their review
+    # or program itself can still be reported.
+    if user.withdrawn?
+      raise NotReportable.new("このユーザーは退会しているため、ユーザーとしては通報できません。レビューやプログラムへの通報はできます。",
+                              status: :unprocessable_content)
+    end
 
     new(reporter: reporter, target_kind: "user", target_key: "user:#{user.id}", context: params[:context].to_s,
         reported_user: user, snapshot: { "nickname" => user.nickname, "bio" => user.bio, "clue" => clue }, **attrs)

@@ -80,16 +80,23 @@ export function PublicProgramPage() {
       </article>
 
       <section className="card">
-        <h2>作成者</h2>
-        <dl className="details">
-          <dt>ニックネーム</dt>
-          <dd>{p.creator.nickname ?? <span className="muted">名前未設定</span>}</dd>
-          <dt>トレーニング歴</dt>
-          <dd>{p.creator.training_years}年</dd>
-          <dt>自己紹介</dt>
-          <dd className="pre-wrap">{p.creator.bio || <span className="muted">未設定</span>}</dd>
-        </dl>
-        <ReportButton target={{ target_kind: 'user', context: 'program_seller', program_id: p.id }} label="この販売者を通報する" />
+        <h2>販売者</h2>
+        {p.creator.withdrawn ? (
+          // W5: a withdrawn seller has no profile to show (and cannot be reported as a user any more)
+          <p className="muted">{p.creator.nickname}</p>
+        ) : (
+          <>
+            <dl className="details">
+              <dt>ニックネーム</dt>
+              <dd>{p.creator.nickname ?? <span className="muted">名前未設定</span>}</dd>
+              <dt>トレーニング歴</dt>
+              <dd>{p.creator.training_years}年</dd>
+              <dt>自己紹介</dt>
+              <dd className="pre-wrap">{p.creator.bio || <span className="muted">未設定</span>}</dd>
+            </dl>
+            <ReportButton target={{ target_kind: 'user', context: 'program_seller', program_id: p.id }} label="この販売者を通報する" />
+          </>
+        )}
       </section>
 
       <ProgramReviews programId={p.id} />

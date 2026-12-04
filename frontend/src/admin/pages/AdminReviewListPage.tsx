@@ -7,6 +7,7 @@ import { REVIEW_STATUS_BADGE, REVIEW_STATUS_LABELS } from '../../types/review'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import type { AdminReviewListResponse } from '../types'
+import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
 const KEYS = ['program', 'program_id', 'author', 'author_id', 'seller', 'rating', 'status', 'posted_from', 'posted_to'] as const
 type Filters = Record<(typeof KEYS)[number], string>
@@ -107,22 +108,9 @@ export function AdminReviewListPage() {
       </div>
 
       {data && (
-        <div className={loading ? 'table-wrap is-loading' : 'table-wrap'}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>状態</th>
-                <th>星</th>
-                <th>本文</th>
-                <th>プログラム</th>
-                <th>投稿者</th>
-                <th>販売者</th>
-                <th>投稿日時</th>
-              </tr>
-            </thead>
-            <tbody>
+        <AdminTable headers={['状態', '星', '本文', 'プログラム', '投稿者', '販売者', '投稿日時']} loading={loading}>
               {data.reviews.map((r) => (
-                <tr key={r.id}>
+                <AdminRow key={r.id}>
                   <td>
                     <span className={REVIEW_STATUS_BADGE[r.status]}>{r.status_label}</span>
                   </td>
@@ -153,18 +141,10 @@ export function AdminReviewListPage() {
                     {formatDateTime(r.created_at)}
                     {r.edited_at && <div className="muted">編集済み</div>}
                   </td>
-                </tr>
+                </AdminRow>
               ))}
-              {data.reviews.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="muted">
-                    該当するレビューはありません。
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              {data.reviews.length === 0 && <AdminEmptyRow>該当するレビューはありません。</AdminEmptyRow>}
+        </AdminTable>
       )}
 
       {data && data.total_pages > 1 && (

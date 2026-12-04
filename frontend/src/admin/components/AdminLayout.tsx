@@ -44,6 +44,7 @@ export function AdminLayout() {
             {admin?.inquiry_management_access && <NavLink to="/admin/inquiries">お問い合わせ</NavLink>}
             {admin?.refund_view_access && <NavLink to="/admin/refunds">返金審査</NavLink>}
             <NavLink to="/admin/news">ニュース管理</NavLink>
+            <NavLink to="/admin/announcements">お知らせ配信</NavLink>
           </nav>
           <div className="admin-account">
             <span>{admin?.name}</span>

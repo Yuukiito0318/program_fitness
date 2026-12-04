@@ -42,8 +42,14 @@ export function PurchaseDetailPage() {
         注文番号 <span className="mono">{purchase.order_number}</span> ・ {formatDateTime(purchase.purchased_at)} 購入 ・{' '}
         {formatPrice(purchase.price) ?? '—'}（{purchase.payment_method_label}）
       </p>
+      {purchase.seller?.nickname && (
+        <p className="hint purchase-seller">
+          販売者：{purchase.seller.nickname}
+          {purchase.seller.withdrawn && '（購入時点の内容は引き続き閲覧・記録できます）'}
+        </p>
+      )}
 
-      <p className="demo-note">デモのため実際の決済・返金は行われません（開発用のデモ購入です）。</p>
+      <p className="demo-note">デモのため実際の決済・返金は行われません（デモ注文です）。</p>
 
       {r && (
         <div className="alert alert-info refund-status-line">
@@ -89,7 +95,7 @@ export function PurchaseDetailPage() {
             </div>
           ))}
           <p className="hint">購入時点の内容です。販売者が後から編集しても変わりません。</p>
-          <div className="button-row">
+          <div className="button-row button-row-wrap">
             <Link className="button secondary" to="/training/new">
               トレーニングを記録する
             </Link>

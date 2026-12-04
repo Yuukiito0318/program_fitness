@@ -6,6 +6,7 @@ import { formatPrice, STATUS_BADGE } from '../../types/program'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import type { AdminProgramListResponse } from '../types'
+import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
 const KEYS = ['q', 'seller', 'seller_id', 'status', 'price_min', 'price_max', 'created_from', 'created_to', 'published_from', 'published_to'] as const
 type Filters = Record<(typeof KEYS)[number], string>
@@ -88,22 +89,9 @@ export function AdminProgramListPage() {
       </div>
 
       {data && (
-        <div className={loading ? 'table-wrap is-loading' : 'table-wrap'}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>状態</th>
-                <th>プログラム</th>
-                <th>販売者</th>
-                <th>価格</th>
-                <th>購入者</th>
-                <th>登録日時</th>
-                <th>販売開始</th>
-              </tr>
-            </thead>
-            <tbody>
+        <AdminTable headers={['状態', 'プログラム', '販売者', '価格', '購入者', '登録日時', '販売開始']} loading={loading}>
               {data.programs.map((p) => (
-                <tr key={p.id}>
+                <AdminRow key={p.id}>
                   <td>
                     <span className={STATUS_BADGE[p.status]}>{p.status_label}</span>
                   </td>
@@ -119,18 +107,10 @@ export function AdminProgramListPage() {
                   <td>{p.buyers_count}人</td>
                   <td>{formatDateTime(p.created_at)}</td>
                   <td>{p.published_at ? formatDateTime(p.published_at) : <span className="muted">—</span>}</td>
-                </tr>
+                </AdminRow>
               ))}
-              {data.programs.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="muted">
-                    該当するプログラムはありません。
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              {data.programs.length === 0 && <AdminEmptyRow>該当するプログラムはありません。</AdminEmptyRow>}
+        </AdminTable>
       )}
 
       {data && data.total_pages > 1 && (

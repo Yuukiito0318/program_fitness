@@ -47,6 +47,7 @@ module Api
         request = RefundRequest.create_exception!(access: access, reason: params[:reason].to_s,
                                                   exception_reason: params[:exception_reason].to_s, admin: current_admin)
         audit!("register_refund_exception", request, { order_number: order_number })
+        Notifier.refund_requested(request) # 通知（N1）: buyer (例外申請の登録) and seller (届いた・対応期限)
         render json: { message: "例外申請を登録しました。販売者の対応期限の後、または販売者の対応申請の後に判断できます。",
                        refund_request: detail_json(request.reload) }, status: :created
       rescue RefundRequest::InvalidTransition => e
@@ -111,9 +112,7 @@ module Api
         def user_json(user)
           return nil unless user
 
-          json = { id: user.id, nickname: user.nickname }
-          json[:email_address] = user.email_address if current_admin.personal_info_access?
-          json
+          admin_user_ref(user) # F5: withdrawn / erased users are shown as such (BaseController)
         end
 
         def summary_json(r, now)

@@ -38,6 +38,8 @@ export type Purchase = {
   /** For reporting from the purchased view (null if the program was deleted) */
   program_id: number | null
   title: string
+  /** The seller at purchase time (nickname only). 「退会したユーザー」 after the seller withdrew (W5). */
+  seller?: { nickname: string | null; withdrawn: boolean }
   price: number | null
   payment_method: 'card' | 'konbini'
   payment_method_label: string

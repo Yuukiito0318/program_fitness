@@ -1,0 +1,12 @@
+#!/usr/bin/env ruby
+
+# Solid Queue: runs the recurring tasks in config/recurring.yml (W8: purge of withdrawn users' personal data).
+#   ruby bin/jobs
+# Windows has no fork(), so the supervisor runs its workers as threads there (async mode).
+
+ENV["SOLID_QUEUE_SUPERVISOR_MODE"] ||= "async" if Gem.win_platform?
+
+require_relative "../config/environment"
+require "solid_queue/cli"
+
+SolidQueue::Cli.start(ARGV)

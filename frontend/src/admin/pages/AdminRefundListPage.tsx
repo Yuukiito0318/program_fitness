@@ -7,6 +7,7 @@ import { REFUND_STATUS_BADGE, REFUND_STATUS_LABELS } from '../../types/refund'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import type { AdminRefundListResponse } from '../types'
+import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
 const KEYS = ['status', 'program', 'buyer', 'seller', 'requested_from', 'requested_to', 'exception'] as const
 type Filters = Record<(typeof KEYS)[number], string>
@@ -120,23 +121,12 @@ export function AdminRefundListPage() {
       </div>
 
       {data && (
-        <div className={loading ? 'table-wrap is-loading' : 'table-wrap'}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>状態</th>
-                <th>No.</th>
-                <th>プログラム / 注文番号</th>
-                <th>金額</th>
-                <th>購入者</th>
-                <th>販売者</th>
-                <th>申請日時</th>
-                <th>販売者の対応期限</th>
-              </tr>
-            </thead>
-            <tbody>
+        <AdminTable
+          headers={['状態', 'No.', 'プログラム / 注文番号', '金額', '購入者', '販売者', '申請日時', '販売者の対応期限']}
+          loading={loading}
+        >
               {data.refund_requests.map((r) => (
-                <tr key={r.id}>
+                <AdminRow key={r.id}>
                   <td>
                     <span className={REFUND_STATUS_BADGE[r.status]}>{r.status_label}</span>
                     {r.direct_review && <div className="muted">販売者未対応</div>}
@@ -169,18 +159,10 @@ export function AdminRefundListPage() {
                     {formatDateTime(r.seller_deadline_at)}
                     {r.responded && <div className="muted">対応申請あり</div>}
                   </td>
-                </tr>
+                </AdminRow>
               ))}
-              {data.refund_requests.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="muted">
-                    該当する返金申請はありません。
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              {data.refund_requests.length === 0 && <AdminEmptyRow>該当する返金申請はありません。</AdminEmptyRow>}
+        </AdminTable>
       )}
 
       {data && data.total_pages > 1 && (

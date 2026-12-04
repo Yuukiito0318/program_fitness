@@ -1,6 +1,6 @@
 # GET /api/admin/users      ユーザー一覧・検索（20件ずつ）
 #   q          ニックネーム（個人情報の閲覧権限がある運営者はメールアドレスも）で部分一致、またはユーザーID（"12" / "#12"）
-#   status     active（利用中）/ suspended（停止中）
+#   status     active（利用中）/ suspended（停止中）/ withdrawn（退会済み。保存期間中と個人情報削除済みの両方）
 #   registered_from / registered_to  登録日（YYYY-MM-DD）
 #   page
 # GET /api/admin/users/:id  ユーザー詳細（閲覧を操作履歴に記録）
@@ -23,8 +23,10 @@ module Api
           conditions << "users.id = :id" if id
           users = users.where(conditions.join(" OR "), p: pattern, id: id)
         end
-        users = users.suspended if params[:status] == "suspended"
-        users = users.not_suspended if params[:status] == "active"
+        # A withdrawn user counts as withdrawn (not suspended / active) even if a suspension is still in effect.
+        users = users.suspended.not_withdrawn if params[:status] == "suspended"
+        users = users.not_suspended.not_withdrawn if params[:status] == "active"
+        users = users.withdrawn if params[:status] == "withdrawn"
         if (from = parse_date(params[:registered_from]))
           users = users.where(created_at: from.beginning_of_day..)
         end
@@ -61,23 +63,57 @@ module Api
           nil
         end
 
+        # status: active / suspended / withdrawn（退会済み・保存期間中）/ erased（退会済み・個人情報削除済み）
+        def user_status(user, suspended:)
+          return "erased" if user.personal_data_erased?
+          return "withdrawn" if user.withdrawn?
+
+          suspended ? "suspended" : "active"
+        end
+
         def user_row_json(user, suspended:)
           row = {
             id: user.id,
-            nickname: user.nickname,
+            # F5: the status badge shows 退会済み; after erasure the name itself says so too
+            nickname: user.personal_data_erased? ? User::ERASED_DISPLAY_NAME : user.nickname,
+            withdrawn: user.withdrawn?,
+            personal_data_erased: user.personal_data_erased?,
             registered_at: user.created_at.iso8601,
             email_verified: user.email_verified?,
             training_years: user.training_years,
             seller_requirements_met: user.seller_requirements[:self_declared_requirements_met],
-            status: suspended ? "suspended" : "active"
+            status: user_status(user, suspended: suspended),
+            withdrawn_at: user.withdrawn_at&.iso8601
           }
-          row[:email_address] = user.email_address if current_admin.personal_info_access?
+          # The erased address is a placeholder, not personal information: not shown.
+          if current_admin.personal_info_access?
+            row[:email_address] = user.personal_data_erased? ? nil : user.email_address
+          end
           row
+        end
+
+        # 退会の記録（W10）: when, by whom, the operator's reason, and when the personal data is / was erased (W7, W8).
+        def withdrawal_json(user)
+          return nil unless user.withdrawn?
+
+          {
+            withdrawn_at: user.withdrawn_at.iso8601,
+            kind: user.withdrawal_kind,
+            kind_label: User::WITHDRAWAL_KINDS[user.withdrawal_kind],
+            reason: user.withdrawal_reason,
+            withdrawn_by: user.withdrawn_by&.name,
+            personal_data_erasable_at: user.personal_data_erasable_at.iso8601,
+            personal_data_erased_at: user.personal_data_erased_at&.iso8601
+          }
         end
 
         def user_detail_json(user)
           active = user.active_suspension
+          withdrawal = UserWithdrawal.new(user)
           detail = user_row_json(user, suspended: active.present?).merge(
+            withdrawal: withdrawal_json(user),
+            # W3 / W10: reasons the operator cannot withdraw the user now (empty when it can be done)
+            withdrawal_blockers: user.withdrawn? ? [] : withdrawal.blockers,
             bio: user.bio,
             training_started_on: user.training_started_on&.strftime("%Y-%m"),
             seller_requirements: user.seller_requirements,

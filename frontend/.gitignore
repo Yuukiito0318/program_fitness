@@ -9,6 +9,11 @@ lerna-debug.log*
 
 node_modules
 dist
+
+# Browser E2E results (npm run e2e): screenshots, traces, HTML report
+e2e-results
+playwright-report
+test-results
 dist-ssr
 *.local
 

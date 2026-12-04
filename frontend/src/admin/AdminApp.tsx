@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router'
 import { AdminAuthProvider } from './auth/AdminAuthContext'
 import { RequireAdmin } from './auth/RequireAdmin'
 import { AdminLayout } from './components/AdminLayout'
+import { AdminAnnouncementEditorPage } from './pages/AdminAnnouncementEditorPage'
+import { AdminAnnouncementListPage } from './pages/AdminAnnouncementListPage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
 import { AdminLoginPage } from './pages/AdminLoginPage'
 import { AdminInquiryDetailPage } from './pages/AdminInquiryDetailPage'
@@ -58,6 +60,9 @@ export default function AdminApp() {
           <Route path="news/new" element={<AdminNewsEditorPage key="new" />} />
           <Route path="news/:id" element={<AdminNewsDetailPage />} />
           <Route path="news/:id/edit" element={<AdminNewsEditorPage />} />
+          <Route path="announcements" element={<AdminAnnouncementListPage />} />
+          <Route path="announcements/new" element={<AdminAnnouncementEditorPage key="new" />} />
+          <Route path="announcements/:id" element={<AdminAnnouncementEditorPage />} />
           <Route path="*" element={<p>ページが見つかりません。</p>} />
         </Route>
       </Routes>

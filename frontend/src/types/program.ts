@@ -138,7 +138,8 @@ export type PublicProgramCard = {
   days_count: number
   exercises_count: number
   published_at: string | null
-  creator: { nickname: string | null; training_years: number }
+  /** withdrawn: the seller withdrew — nickname is 「退会したユーザー」 and training_years is null (W5) */
+  creator: { nickname: string | null; training_years: number | null; withdrawn?: boolean }
   favorited: boolean
   favorited_at?: string
 }
@@ -148,7 +149,7 @@ export type PublicProgramDetail = Omit<PublicProgramCard, 'creator'> & {
   description: string | null
   target_audience: string | null
   equipment: string | null
-  creator: { nickname: string | null; bio: string | null; training_years: number }
+  creator: { nickname: string | null; bio: string | null; training_years: number | null; withdrawn?: boolean }
 }
 
 export type ProgramSearchResponse = {

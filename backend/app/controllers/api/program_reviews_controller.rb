@@ -31,7 +31,9 @@ module Api
           id: review.id,
           rating: review.rating,
           body: review.body,
-          nickname: review.user.nickname,
+          # W6: a withdrawn author's review stays (and counts in the average) as "退会したユーザー".
+          nickname: review.user.display_nickname,
+          author_withdrawn: review.user.withdrawn?,
           created_at: review.created_at.iso8601,
           edited: review.edited_at.present?,
           edited_at: review.edited_at&.iso8601

@@ -24,6 +24,7 @@
 }
 
 .star-input label {
+  position: relative; /* keeps the hidden radio inside the star (not sized against the whole page) */
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -38,11 +39,18 @@
   color: #e0a400;
 }
 
-.star-input input {
+/* More specific than ".field input { width: 100%; min-height: 44px; padding }" (App.css), which otherwise
+   stretched these hidden radios to the page width and made the review form overflow horizontally. */
+.star-input label > input {
   position: absolute;
-  opacity: 0;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
 }
 
 .star-input label:focus-within {

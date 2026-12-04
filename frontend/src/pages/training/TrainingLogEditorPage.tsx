@@ -219,7 +219,7 @@ export function TrainingLogEditorPage() {
           </div>
         )}
         {program?.access_kind === 'dev_demo' && (
-          <p className="hint training-dev-hint">開発用デモアクセスで記録しています（購入データではありません）。</p>
+          <p className="hint training-dev-hint">デモ注文で記録しています（実際の購入ではありません）。</p>
         )}
         <div className="field">
           <label htmlFor="training-date">トレーニング日</label>

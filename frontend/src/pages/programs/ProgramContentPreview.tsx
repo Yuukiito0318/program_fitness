@@ -53,7 +53,7 @@ export function ProgramContentPreview({ program, showStatus = true }: { program:
       ))}
 
       <section className="card">
-        <h2>作成者</h2>
+        <h2>販売者</h2>
         <dl className="details">
           <dt>ニックネーム</dt>
           <dd>{program.creator.nickname ?? <span className="muted">未設定（プロフィールで設定できます）</span>}</dd>

@@ -31,6 +31,7 @@ module Api
           audit!("reply_inquiry", @inquiry, { message_id: message.id, status: @inquiry.status })
         end
         mail_queued = deliver_mail_safely("inquiry reply ##{message.id}") { InquiryMailer.replied(message) }
+        Notifier.inquiry_replied(@inquiry) # 通知（N1）: logged-in inquiries only
 
         render json: { message: mail_queued ? "返信しました。利用者にメールで通知します。" : "返信しました（メール通知は送信できませんでした）。" },
                status: :created

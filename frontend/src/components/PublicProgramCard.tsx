@@ -24,7 +24,8 @@ export function PublicProgramCard({ program: p, onFavoriteChange }: Props) {
         </div>
         <div className="program-card-title">{p.title}</div>
         <p className="meta">
-          {p.creator.nickname ?? '名前未設定'}（トレーニング歴{p.creator.training_years}年） ・ {p.days_count}日・
+          {p.creator.nickname ?? '名前未設定'}
+          {p.creator.training_years !== null && `（トレーニング歴${p.creator.training_years}年）`} ・ {p.days_count}日・
           {p.exercises_count}種目
         </p>
         <p className="program-card-price">{formatPrice(p.price) ?? '価格未設定'}</p>

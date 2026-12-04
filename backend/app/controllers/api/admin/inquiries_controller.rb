@@ -86,6 +86,7 @@ module Api
         mail_queued = nil
         if expected_date_changed
           mail_queued = deliver_mail_safely("expected reply date ##{@inquiry.id}") { InquiryMailer.expected_reply_date(@inquiry) }
+          Notifier.inquiry_expected_reply_date(@inquiry) # 通知（N1）: logged-in inquiries only
         end
 
         message = "更新しました。"
@@ -130,9 +131,7 @@ module Api
         def user_json(user)
           return nil unless user
 
-          json = { id: user.id, nickname: user.nickname, suspended: user.suspended? }
-          json[:email_address] = user.email_address if current_admin.personal_info_access?
-          json
+          admin_user_ref(user, with_suspended: true) # F5: withdrawn / erased users are shown as such (BaseController)
         end
 
         def summary_json(i)

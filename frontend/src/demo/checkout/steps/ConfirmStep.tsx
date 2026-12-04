@@ -33,7 +33,8 @@ export function ConfirmStep({ program, user, onNext, onCancel }: Props) {
         </div>
         <h2 className="demo-program-title">{program.title}</h2>
         <p className="muted">
-          販売者：{program.creator.nickname ?? '名前未設定'}（トレーニング歴{program.creator.training_years}年）
+          販売者：{program.creator.nickname ?? '名前未設定'}
+          {program.creator.training_years !== null && `（トレーニング歴${program.creator.training_years}年）`}
         </p>
 
         <dl className="demo-amounts">

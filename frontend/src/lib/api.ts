@@ -5,6 +5,9 @@
 // a same-origin cookie.
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
+/** Full URL of an API path, for plain links such as file downloads (the login cookie is sent with them). */
+export const apiUrl = (path: string) => `${API_BASE_URL}${path}`
+
 /** Validation errors per field, already formatted as full Japanese messages. */
 export type FieldErrors = Record<string, string[]>
 

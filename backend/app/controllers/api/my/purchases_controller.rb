@@ -11,13 +11,13 @@ module Api
       include PurchaseRefundJson
 
       def index
-        accesses = current_user.demo_program_accesses.listable.includes(:refund_request, :program).order(purchased_at: :desc, id: :desc)
+        accesses = current_user.demo_program_accesses.listable.includes(:refund_request, :program, :seller).order(purchased_at: :desc, id: :desc)
         now = Time.current
         render json: { purchases: accesses.map { |a| purchase_json(a, now) } }
       end
 
       def show
-        access = current_user.demo_program_accesses.listable.includes(:refund_request, :program).find_by(id: params[:id])
+        access = current_user.demo_program_accesses.listable.includes(:refund_request, :program, :seller).find_by(id: params[:id])
         return render json: { error: "購入履歴が見つかりません。" }, status: :not_found unless access
 
         json = purchase_json(access)

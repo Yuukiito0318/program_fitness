@@ -13,7 +13,8 @@ module Api
         access = current_user.demo_program_accesses.listable.find_by(id: params[:purchase_id])
         return render json: { error: "購入履歴が見つかりません。" }, status: :not_found unless access
 
-        RefundRequest.submit_by_buyer!(access: access, reason: params[:reason].to_s)
+        request = RefundRequest.submit_by_buyer!(access: access, reason: params[:reason].to_s)
+        Notifier.refund_requested(request) # 通知（N1）: buyer (受付) and seller (届いた・対応期限)
         render json: { message: "返金申請を受け付けました。審査中はプログラムを閲覧できません。",
                        purchase: purchase_json(access.reload) }, status: :created
       rescue RefundRequest::InvalidTransition => e

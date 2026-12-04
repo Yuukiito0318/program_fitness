@@ -6,6 +6,7 @@ import { INQUIRY_CATEGORY_LABELS, INQUIRY_STATUS_BADGE, INQUIRY_STATUS_LABELS } 
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import type { AdminInquiryListResponse } from '../types'
+import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
 const KEYS = ['q', 'status', 'category', 'received_from', 'received_to'] as const
 type Filters = Record<(typeof KEYS)[number], string>
@@ -119,22 +120,9 @@ export function AdminInquiryListPage() {
       </div>
 
       {data && (
-        <div className={loading ? 'table-wrap is-loading' : 'table-wrap'}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>状況</th>
-                <th>No.</th>
-                <th>件名</th>
-                <th>種類</th>
-                <th>利用者</th>
-                <th>受信日時</th>
-                <th>担当者</th>
-              </tr>
-            </thead>
-            <tbody>
+        <AdminTable headers={['状況', 'No.', '件名', '種類', '利用者', '受信日時', '担当者']} loading={loading}>
               {data.inquiries.map((i) => (
-                <tr key={i.id}>
+                <AdminRow key={i.id}>
                   <td>
                     <span className={INQUIRY_STATUS_BADGE[i.status]}>{INQUIRY_STATUS_LABELS[i.status]}</span>
                   </td>
@@ -158,18 +146,10 @@ export function AdminInquiryListPage() {
                   </td>
                   <td>{formatDateTime(i.created_at)}</td>
                   <td>{i.assigned_admin?.name ?? <span className="muted">未設定</span>}</td>
-                </tr>
+                </AdminRow>
               ))}
-              {data.inquiries.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="muted">
-                    該当するお問い合わせはありません。
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              {data.inquiries.length === 0 && <AdminEmptyRow>該当するお問い合わせはありません。</AdminEmptyRow>}
+        </AdminTable>
       )}
 
       {data && data.total_pages > 1 && (

@@ -12,6 +12,7 @@ module Api
 
         review.remove_by_admin!(admin: current_admin, reason: params[:removal_reason].to_s)
         audit!("remove_review", review, { removal_reason: review.removal_reason, program_id: review.program_id })
+        Notifier.review_removed(review) # 通知（N1）: the author (no removal reason, no reporter)
         render json: { message: "レビューを削除しました。この注文では再投稿できません。" }
       rescue Review::InvalidState => e
         render json: { error: e.message }, status: :conflict

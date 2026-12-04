@@ -56,6 +56,7 @@ module Api
         end
         return render json: { error: "プログラムが見つかりません。", code: "program_not_found" }, status: :not_found unless access
 
+        Notifier.purchase_completed(access) # 通知（N1）: buyer and seller. A failure never undoes the order.
         render json: { message: "デモ注文として購入履歴に保存しました（実際の決済はありません）。", order: order_json(access) },
                status: :created
       rescue ActiveRecord::RecordNotUnique

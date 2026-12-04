@@ -8,6 +8,28 @@ module Api
       include AdminAuthentication  # ...but an operator login is required (before_action :require_admin)
 
       private
+        # How a user is shown on every operator screen (lists and details). F5:
+        #   - personal data erased (W8): 「退会したユーザー（個人情報削除済み）」
+        #   - withdrawn, within the retention period: the nickname followed by 「（退会済み）」
+        # withdrawn / personal_data_erased are returned too. The email address only with personal_info_access
+        # (never the placeholder address of an erased user).
+        def admin_user_ref(user, with_suspended: false)
+          json = { id: user.id, nickname: admin_display_name(user), withdrawn: user.withdrawn?,
+                   personal_data_erased: user.personal_data_erased? }
+          json[:suspended] = user.suspended? if with_suspended
+          if current_admin.personal_info_access?
+            json[:email_address] = user.personal_data_erased? ? nil : user.email_address
+          end
+          json
+        end
+
+        def admin_display_name(user)
+          return User::ERASED_DISPLAY_NAME if user.personal_data_erased?
+          return "#{user.nickname || '（ニックネーム未設定）'}（退会済み）" if user.withdrawn?
+
+          user.nickname
+        end
+
         def require_personal_info_access!
           return if current_admin.personal_info_access?
 

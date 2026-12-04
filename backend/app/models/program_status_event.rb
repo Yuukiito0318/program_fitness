@@ -1,7 +1,9 @@
 # One change of a program's sale status (who / when / from → to, and the reason for operator actions).
 # Append-only.
 class ProgramStatusEvent < ApplicationRecord
-  ACTOR_TYPES = %w[seller dev_command admin].freeze
+  # withdrawal: the seller withdrew (or an operator withdrew them) and the program on sale was suspended (W4).
+  # user = the withdrawn seller; admin_user = the operator for an operator withdrawal.
+  ACTOR_TYPES = %w[seller dev_command admin withdrawal].freeze
 
   belongs_to :program
   belongs_to :user, optional: true

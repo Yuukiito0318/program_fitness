@@ -41,6 +41,12 @@ module Authentication
       return unless session_id
 
       session = Session.active.includes(:user).find_by(id: session_id)
+      # A withdrawn user cannot use the service (W2, W7). Withdrawal deletes every session; this is a second guard.
+      if session&.user&.withdrawn?
+        session.destroy
+        reset_session_cookie
+        return nil
+      end
       # A suspended user cannot use the service: drop the session on every request.
       if session&.user&.suspended?
         session.destroy

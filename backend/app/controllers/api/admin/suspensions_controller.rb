@@ -11,6 +11,9 @@ module Api
       before_action :set_user
 
       def create
+        if @user.withdrawn?
+          return render json: { error: "このユーザーは退会済みのため、停止できません。" }, status: :conflict
+        end
         if @user.suspended?
           return render json: { error: "このユーザーはすでに停止中です。" }, status: :conflict
         end

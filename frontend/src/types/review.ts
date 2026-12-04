@@ -47,7 +47,9 @@ export type PublicReview = {
   id: number
   rating: number
   body: string
+  /** 「退会したユーザー」 when the author withdrew (W6) */
   nickname: string | null
+  author_withdrawn?: boolean
   created_at: string
   edited: boolean
   edited_at: string | null

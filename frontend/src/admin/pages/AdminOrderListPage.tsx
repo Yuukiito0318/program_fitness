@@ -4,6 +4,7 @@ import { Alert, Field, SelectField } from '../../components/Form'
 import { api, ApiError } from '../../lib/api'
 import { formatPrice } from '../../types/program'
 import { REFUND_STATUS_BADGE, REFUND_STATUS_LABELS } from '../../types/refund'
+import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import { ORDER_VIEWING_LABELS, type AdminOrderListResponse } from '../types'
@@ -129,23 +130,9 @@ export function AdminOrderListPage() {
       </div>
 
       {data && (
-        <div className={loading ? 'table-wrap is-loading' : 'table-wrap'}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>注文番号</th>
-                <th>購入完了日時</th>
-                <th>プログラム</th>
-                <th>購入者</th>
-                <th>販売者</th>
-                <th>販売価格</th>
-                <th>支払い方法</th>
-                <th>返金</th>
-              </tr>
-            </thead>
-            <tbody>
+        <AdminTable headers={['注文番号', '購入完了日時', 'プログラム', '購入者', '販売者', '販売価格', '支払い方法', '返金']} loading={loading}>
               {data.orders.map((o) => (
-                <tr key={o.id}>
+                <AdminRow key={o.id}>
                   <td>
                     <Link to={`/admin/orders/${o.id}`}>{o.order_number}</Link>
                   </td>
@@ -173,18 +160,10 @@ export function AdminOrderListPage() {
                     {o.refund ? <span className={REFUND_STATUS_BADGE[o.refund.status]}>{o.refund.status_label}</span> : <span className="muted">申請なし</span>}
                     {o.viewing_state !== 'viewable' && <div className="muted">{ORDER_VIEWING_LABELS[o.viewing_state]}</div>}
                   </td>
-                </tr>
+                </AdminRow>
               ))}
-              {data.orders.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="muted">
-                    該当する注文はありません。
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              {data.orders.length === 0 && <AdminEmptyRow>該当する注文はありません。</AdminEmptyRow>}
+        </AdminTable>
       )}
 
       {data && data.total_pages > 1 && (

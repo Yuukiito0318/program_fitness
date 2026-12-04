@@ -15,6 +15,9 @@ module Api
     def create
       # authenticate_by takes the same time whether or not the email exists (no account probing).
       user = User.authenticate_by(email_address: params[:email_address].to_s, password: params[:password].to_s)
+      # A withdrawn account cannot log in (W2, W7). Same answer as a wrong password, so the response does not tell
+      # anyone that the address belonged to a withdrawn account.
+      user = nil if user&.withdrawn?
 
       if user&.suspended?
         # Only revealed after the correct password, so it does not help account probing.

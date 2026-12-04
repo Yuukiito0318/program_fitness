@@ -167,6 +167,17 @@
   align-items: end;
 }
 
+/* Grid items may shrink below their content (date inputs and long selects otherwise push out of the card) */
+.admin-filters > * {
+  min-width: 0;
+}
+
+.admin-filters input,
+.admin-filters select {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .admin-filter-actions {
   display: flex;
   gap: 8px;
@@ -224,6 +235,113 @@
   overflow-wrap: anywhere;
 }
 
+/* 900px and narrower (same breakpoint as the hamburger menu): every admin list table becomes one card per row.
+   Each cell shows its column name (data-label, set by AdminRow) and the row's detail link covers the whole card. */
+@media (max-width: 900px) {
+  .table-wrap {
+    overflow: visible;
+    border: none;
+    border-radius: 0;
+    background: none;
+  }
+
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .admin-table thead {
+    display: none;
+  }
+
+  .admin-table tr.admin-row,
+  .admin-table tr.admin-empty-row {
+    position: relative;
+    margin-bottom: 12px;
+    padding: 6px 40px 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+
+  .admin-table tr.admin-empty-row {
+    padding-right: 14px;
+  }
+
+  /* "›" marks the card as a link to the detail page */
+  .admin-table tr.admin-row::after {
+    content: '›';
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 1.5rem;
+    line-height: 1;
+    pointer-events: none; /* clicks go through to the card's link */
+  }
+
+  /* The label floats in the left margin of the cell, so cells with several elements (name + email) stay together.
+     (No position on td: the detail link's overlay must be positioned against the whole card.) */
+  .admin-table td {
+    display: flow-root; /* contains the floated label, so a two-line label does not run into the next row */
+    min-height: 2.4em;
+    padding: 8px 0 8px 8.5em;
+    border-bottom: 1px solid var(--border);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-table tr > td:last-child {
+    border-bottom: none;
+  }
+
+  .admin-table td[data-label]::before {
+    content: attr(data-label);
+    float: left;
+    width: 8em;
+    margin-left: -8.5em;
+    color: var(--muted);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-table tr.admin-empty-row td {
+    min-height: 0;
+    padding-left: 0;
+  }
+
+  /* The detail link covers the whole card (each row has exactly one link) */
+  .admin-table tr.admin-row a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+  }
+
+  .admin-table tr.admin-row a:focus-visible::after {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .admin-table tr.admin-row a {
+    font-weight: 600;
+  }
+}
+
+@media (max-width: 420px) {
+  .admin-table td {
+    padding-left: 7em;
+  }
+  .admin-table td[data-label]::before {
+    width: 6.5em;
+    margin-left: -7em;
+  }
+}
+
 .admin-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -243,6 +361,19 @@
 .button.danger-solid {
   background: var(--ng);
   border-color: var(--ng);
+}
+
+/* Short explanation list in a form (e.g. what the operator's withdrawal does) */
+.hint-list {
+  margin: 0 0 12px;
+  padding-left: 1.2em;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.hint-list li {
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
 }
 
 .history {
@@ -294,6 +425,16 @@
 @media (max-width: 420px) {
   .order-filters {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Phones: every admin search form is one column (after the page-specific column rules above, so it wins) */
+@media (max-width: 420px) {
+  .admin-filters,
+  .admin-filters.inquiry-filters,
+  .admin-filters.refund-filters,
+  .admin-filters.news-admin-filters {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

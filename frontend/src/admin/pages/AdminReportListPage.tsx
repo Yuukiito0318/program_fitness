@@ -6,6 +6,7 @@ import { REPORT_REASONS, REPORT_STATUS_BADGE, REPORT_STATUS_LABELS } from '../..
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import type { AdminReportListResponse } from '../types'
+import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
 const KEYS = ['status', 'target_kind', 'reason_category', 'created_from', 'created_to', 'reporter', 'reported', 'reporter_id', 'reported_user_id'] as const
 type Filters = Record<(typeof KEYS)[number], string>
@@ -106,22 +107,9 @@ export function AdminReportListPage() {
       </div>
 
       {data && (
-        <div className={loading ? 'table-wrap is-loading' : 'table-wrap'}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>対応状況</th>
-                <th>No.</th>
-                <th>対象</th>
-                <th>理由</th>
-                <th>通報されたユーザー</th>
-                <th>通報者</th>
-                <th>通報日時</th>
-              </tr>
-            </thead>
-            <tbody>
+        <AdminTable headers={['対応状況', 'No.', '対象', '理由', '通報されたユーザー', '通報者', '通報日時']} loading={loading}>
               {data.reports.map((r) => (
-                <tr key={r.id}>
+                <AdminRow key={r.id}>
                   <td>
                     <span className={REPORT_STATUS_BADGE[r.status]}>{r.status_label}</span>
                   </td>
@@ -135,18 +123,10 @@ export function AdminReportListPage() {
                   <td className="break">{user(r.reported_user)}</td>
                   <td className="break">{user(r.reporter)}</td>
                   <td>{formatDateTime(r.created_at)}</td>
-                </tr>
+                </AdminRow>
               ))}
-              {data.reports.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="muted">
-                    該当する通報はありません。
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              {data.reports.length === 0 && <AdminEmptyRow>該当する通報はありません。</AdminEmptyRow>}
+        </AdminTable>
       )}
 
       {data && data.total_pages > 1 && (

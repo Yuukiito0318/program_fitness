@@ -6,6 +6,7 @@ import { NEWS_CATEGORY_LABELS } from '../../types/news'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import { NEWS_STATUS_LABELS, type AdminNewsListResponse } from '../types'
+import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
 type Result = { key: string; data?: AdminNewsListResponse; error?: string }
 
@@ -76,20 +77,9 @@ export function AdminNewsListPage() {
       </div>
 
       {data && (
-        <div className={loading ? 'table-wrap is-loading' : 'table-wrap'}>
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>状態</th>
-                <th>タイトル</th>
-                <th>種類</th>
-                <th>公開日時</th>
-                <th>最終更新</th>
-              </tr>
-            </thead>
-            <tbody>
+        <AdminTable headers={['状態', 'タイトル', '種類', '公開日時', '最終更新']} loading={loading}>
               {data.articles.map((a) => (
-                <tr key={a.id}>
+                <AdminRow key={a.id}>
                   <td>
                     <span className={a.status === 'published' ? 'badge ok' : 'badge pending'}>
                       {NEWS_STATUS_LABELS[a.status]}
@@ -103,18 +93,10 @@ export function AdminNewsListPage() {
                   <td>
                     {formatDateTime(a.updated_at)}（{a.updated_by}）
                   </td>
-                </tr>
+                </AdminRow>
               ))}
-              {data.articles.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="muted">
-                    ニュースはありません。
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              {data.articles.length === 0 && <AdminEmptyRow>ニュースはありません。</AdminEmptyRow>}
+        </AdminTable>
       )}
 
       {data && data.total_pages > 1 && (

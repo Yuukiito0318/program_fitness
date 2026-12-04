@@ -34,6 +34,10 @@ import { RefundRequestPage } from './pages/purchases/RefundRequestPage'
 import { SalesRefundDetailPage } from './pages/sales/SalesRefundDetailPage'
 import { SalesRefundListPage } from './pages/sales/SalesRefundListPage'
 import { MyReportsPage } from './pages/reports/MyReportsPage'
+import { AnnouncementPage } from './pages/notifications/AnnouncementPage'
+import { NotificationsPage } from './pages/notifications/NotificationsPage'
+import { WithdrawalCompletePage } from './pages/withdrawal/WithdrawalCompletePage'
+import { WithdrawalPage } from './pages/withdrawal/WithdrawalPage'
 import './App.css'
 
 // Admin screens (/admin) live in src/admin and are split into their own bundle.
@@ -67,6 +71,12 @@ function App() {
         <Route path="profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
         <Route path="profile/edit" element={<RequireAuth><ProfileEditPage /></RequireAuth>} />
         <Route path="profile/password" element={<RequireAuth><ChangePasswordPage /></RequireAuth>} />
+        {/* 通知（出来事の通知と運営からのお知らせ） */}
+        <Route path="notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
+        <Route path="notifications/announcements/:id" element={<RequireAuth><AnnouncementPage /></RequireAuth>} />
+        {/* 退会（本人）。完了画面はログアウトした状態で表示する */}
+        <Route path="withdrawal" element={<RequireAuth><WithdrawalPage /></RequireAuth>} />
+        <Route path="withdrawal/complete" element={<WithdrawalCompletePage />} />
 
         {/* Programs (logged in, own drafts) */}
         <Route path="my/programs" element={<RequireAuth><MyProgramsPage /></RequireAuth>} />

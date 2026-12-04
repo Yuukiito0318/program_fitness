@@ -5,6 +5,7 @@
 # GET    /api/my/training_logs/:id   詳細（編集画面用。プログラムの種目一覧つき）
 # PATCH  /api/my/training_logs/:id   編集（日付・メモ・種目とセットをまとめて置き換え）
 # DELETE /api/my/training_logs/:id   削除
+# GET    /api/my/training_logs/export  CSV ダウンロード（W1）
 #
 # Authorization: every query is scoped to current_user.training_logs, so another user's log is never
 # found (404). Recording/editing additionally requires a recordable access owned by the user (checked
@@ -63,6 +64,15 @@ module Api
       def destroy
         @log.destroy!
         head :no_content
+      end
+
+      # GET /api/my/training_logs/export  トレーニングメモの CSV（W1。退会前にもダウンロードできる）
+      # Only the user's own logs (current_user.training_logs), oldest first. One row per exercise of each log.
+      def export
+        logs = current_user.training_logs.includes(:exercises, :demo_program_access).order(trained_on: :asc, id: :asc)
+        filename = "training-logs-#{Time.current.strftime('%Y%m%d')}.csv"
+        send_data TrainingLogCsv.generate(logs), type: "text/csv; charset=utf-8", filename: filename,
+                                                 disposition: "attachment"
       end
 
       private
