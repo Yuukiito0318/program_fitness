@@ -105,7 +105,9 @@ export function ConfirmStep({ program, user, onNext, onCancel }: Props) {
             <li>コンビニ決済は、お支払いが完了するまで購入完了になりません。</li>
           </ul>
         </details>
-        <p className="hint">※ デモ用の要約です。正式な利用規約・特定商取引法に基づく表示は本番公開前に用意します。</p>
+        <p className="hint">
+          ※ デモ用の要約です。全文（デモ用の仮の文章）：<Link to="/terms">利用規約</Link>・<Link to="/tokushoho">特定商取引法に基づく表示</Link>
+        </p>
         <label className="demo-check">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
           <span>上記の返金条件と利用規約（要約）を確認しました</span>

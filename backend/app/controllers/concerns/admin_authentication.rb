@@ -36,7 +36,8 @@ module AdminAuthentication
       return unless id
 
       session = AdminSession.active.includes(:admin_user).find_by(id: id)
-      session if session&.admin_user&.enabled?
+      # A disabled operator's open session is refused at once (A4).
+      session if session&.admin_user&.can_log_in?
     end
 
     def start_admin_session_for(admin)

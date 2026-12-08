@@ -1,0 +1,48 @@
+/* プロフィール画像（1-2）: stored as is; cropped to a circle here */
+.avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.avatar-default {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  min-width: 0;
+}
+
+.avatar-row > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.avatar-upload {
+  position: relative;
+  overflow: hidden;
+  margin-top: 0;
+  cursor: pointer;
+}
+
+.avatar-upload input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.avatar-remove {
+  margin-left: 12px;
+  font-size: 0.875rem;
+}

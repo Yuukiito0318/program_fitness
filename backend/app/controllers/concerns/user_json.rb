@@ -14,6 +14,10 @@ module UserJson
         training_started_on: user.training_started_on&.strftime("%Y-%m"),
         training_years: user.training_years,
         seller_requirements: user.seller_requirements,
+        # 1-1: the new address waiting for confirmation (nil when none)
+        unconfirmed_email: user.unconfirmed_email,
+        # 1-2: the profile image (nil = the default look)
+        avatar_url: user.avatar_path,
         created_at: user.created_at.iso8601
       }
     end

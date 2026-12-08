@@ -14,7 +14,8 @@ module Api
       def create
         admin = AdminUser.authenticate_by(email_address: params[:email_address].to_s, password: params[:password].to_s)
 
-        if admin&.enabled?
+        # Invited operators cannot log in until they set their password from the invitation link (A2).
+        if admin&.can_log_in?
           start_admin_session_for(admin)
           admin.update_column(:last_login_at, Time.current)
           audit!("admin_login")
@@ -38,7 +39,8 @@ module Api
             news_management_access: admin.news_management_access,
             inquiry_management_access: admin.inquiry_management_access,
             refund_view_access: admin.can_view_refunds?,
-            refund_decision_access: admin.refund_decision_access }
+            refund_decision_access: admin.refund_decision_access,
+            operator_management_access: admin.operator_management_access }
         end
     end
   end

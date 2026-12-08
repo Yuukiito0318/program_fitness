@@ -4,7 +4,14 @@ import { RequireAdmin } from './auth/RequireAdmin'
 import { AdminLayout } from './components/AdminLayout'
 import { AdminAnnouncementEditorPage } from './pages/AdminAnnouncementEditorPage'
 import { AdminAnnouncementListPage } from './pages/AdminAnnouncementListPage'
+import { AdminAuditLogDetailPage } from './pages/AdminAuditLogDetailPage'
+import { AdminAuditLogListPage } from './pages/AdminAuditLogListPage'
 import { AdminDashboardPage } from './pages/AdminDashboardPage'
+import { AdminOperatorDetailPage } from './pages/AdminOperatorDetailPage'
+import { AdminOperatorInvitePage } from './pages/AdminOperatorInvitePage'
+import { AdminOperatorListPage } from './pages/AdminOperatorListPage'
+import { AdminPasswordChangePage } from './pages/AdminPasswordChangePage'
+import { AdminPasswordSetupPage } from './pages/AdminPasswordSetupPage'
 import { AdminLoginPage } from './pages/AdminLoginPage'
 import { AdminInquiryDetailPage } from './pages/AdminInquiryDetailPage'
 import { AdminInquiryListPage } from './pages/AdminInquiryListPage'
@@ -33,6 +40,10 @@ export default function AdminApp() {
     <AdminAuthProvider>
       <Routes>
         <Route path="login" element={<AdminLoginPage />} />
+        {/* 招待のリンクから開くパスワード設定（ログイン不要, A2） */}
+        <Route path="set-password" element={<AdminPasswordSetupPage key="invitation" mode="invitation" />} />
+        {/* 管理者が送ったパスワード再設定のリンクから開く（ログイン不要, P2）。ログイン画面に「パスワードを忘れた」は置かない */}
+        <Route path="reset-password" element={<AdminPasswordSetupPage key="reset" mode="reset" />} />
         <Route
           element={
             <RequireAdmin>
@@ -63,6 +74,12 @@ export default function AdminApp() {
           <Route path="announcements" element={<AdminAnnouncementListPage />} />
           <Route path="announcements/new" element={<AdminAnnouncementEditorPage key="new" />} />
           <Route path="announcements/:id" element={<AdminAnnouncementEditorPage />} />
+          <Route path="operators" element={<AdminOperatorListPage />} />
+          <Route path="operators/new" element={<AdminOperatorInvitePage />} />
+          <Route path="operators/:id" element={<AdminOperatorDetailPage />} />
+          <Route path="password" element={<AdminPasswordChangePage />} />
+          <Route path="audit-logs" element={<AdminAuditLogListPage />} />
+          <Route path="audit-logs/:id" element={<AdminAuditLogDetailPage />} />
           <Route path="*" element={<p>ページが見つかりません。</p>} />
         </Route>
       </Routes>

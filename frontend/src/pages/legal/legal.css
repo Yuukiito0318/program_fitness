@@ -1,0 +1,18 @@
+/* ---------- 利用規約など（1-3） ---------- */
+.legal-page ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.legal-page li {
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 16px 0;
+  font-size: 0.875rem;
+}

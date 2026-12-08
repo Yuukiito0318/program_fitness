@@ -2,12 +2,14 @@
 
 one:
   email_address: one@example.com
+  public_id: fixtureuserone01
   password_digest: <%= password_digest %>
   birth_date: 1990-04-15
   training_started_on: 2015-04-01
 
 two:
   email_address: two@example.com
+  public_id: fixtureusertwo02
   password_digest: <%= password_digest %>
   birth_date: 2000-01-01
   training_started_on: 2024-01-01

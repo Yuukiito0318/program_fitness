@@ -33,6 +33,12 @@ class User < ApplicationRecord
   has_many :refund_requests, foreign_key: :buyer_id, inverse_of: :buyer, dependent: :restrict_with_exception
   has_many :sales_refund_requests, class_name: "RefundRequest", foreign_key: :seller_id, inverse_of: :seller,
                                    dependent: :nullify
+  # プロフィール画像（段階1 1-2）: JPEG / PNG / WebP, up to 2MB, stored as is (no resizing; the screens crop it).
+  # Served only through GET /api/avatars/:public_id (random id; no user id, email or original file name in the URL).
+  AVATAR_CONTENT_TYPES = %w[image/jpeg image/png image/webp].freeze
+  AVATAR_MAX_BYTES = 2.megabytes
+  has_one_attached :avatar
+
   # 通知 (N1-N9): the user's own notifications and their read / hidden state of announcements.
   has_many :notifications, dependent: :delete_all
   has_many :announcement_receipts, dependent: :delete_all
@@ -84,7 +90,30 @@ class User < ApplicationRecord
     active_suspension.present?
   end
 
+  before_validation(on: :create) { self.public_id ||= self.class.generate_public_id }
+
+  def self.generate_public_id
+    loop do
+      id = SecureRandom.alphanumeric(16).downcase
+      return id unless exists?(public_id: id)
+    end
+  end
+
+  # The profile image URL for screens, or nil (no image, or withdrawn: 1-2). The query changes when the image changes.
+  def avatar_path
+    return nil if withdrawn? || !avatar.attached?
+
+    "/api/avatars/#{public_id}?v=#{avatar.blob.id.to_s(36)}"
+  end
+
+  # メールアドレスの変更（1-1）: the link sent to the new address. Valid for EMAIL_VERIFICATION_EXPIRES_IN; tied to the
+  # new address, the request time and the current address, so a newer request or the change itself makes it invalid.
+  generates_token_for :email_change, expires_in: EMAIL_VERIFICATION_EXPIRES_IN do
+    [ unconfirmed_email, email_change_sent_at&.to_i, email_address ]
+  end
+
   normalizes :email_address, with: ->(e) { e.strip.downcase }
+  normalizes :unconfirmed_email, with: ->(e) { e.strip.downcase.presence }
   normalizes :nickname, with: ->(n) { n.strip.presence }
   normalizes :training_started_on, with: ->(d) { d.beginning_of_month }
 

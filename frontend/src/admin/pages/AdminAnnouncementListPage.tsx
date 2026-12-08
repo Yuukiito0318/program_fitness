@@ -51,6 +51,7 @@ export function AdminAnnouncementListPage() {
           options={[
             { value: 'draft', label: '下書き' },
             { value: 'published', label: '配信済み' },
+            { value: 'retracted', label: '取り消し済み' },
           ]}
         />
       </div>
@@ -66,7 +67,7 @@ export function AdminAnnouncementListPage() {
           {data.announcements.map((a) => (
             <AdminRow key={a.id}>
               <td>
-                <span className={a.status === 'published' ? 'badge ok' : 'badge pending'}>{a.status_label}</span>
+                <span className={a.status === 'published' ? 'badge ok' : a.status === 'retracted' ? 'badge ng' : 'badge pending'}>{a.status_label}</span>
               </td>
               <td className="break">
                 <Link to={`/admin/announcements/${a.id}`}>{a.title}</Link>
@@ -75,6 +76,7 @@ export function AdminAnnouncementListPage() {
               <td>
                 {formatDateTime(a.updated_at)}（{a.updated_by}）
                 {a.content_updated_at && <div className="muted">配信後に編集あり</div>}
+                {a.retracted_at && <div className="muted">配信取り消し：{formatDateTime(a.retracted_at)}</div>}
               </td>
             </AdminRow>
           ))}

@@ -16,6 +16,8 @@ Rails.application.routes.draw do
     resource :password_reset, only: %i[create update]         # POST/PATCH /api/password_reset
     resource :profile, only: %i[show update]                  # GET/PATCH  /api/profile
     resource :password, only: :update                         # PATCH  /api/password
+    resource :email_change_confirmation, only: :create        # POST   /api/email_change_confirmation (link from the new address)
+    get "avatars/:public_id", to: "avatars#show", as: :avatar # GET    /api/avatars/:public_id (profile image, public)
 
     # Public programs: search and detail (published only, no login required)
     resources :programs, only: %i[index show] do                         # /api/programs
@@ -34,7 +36,27 @@ Rails.application.routes.draw do
         resources :replies, only: :create, controller: "inquiry_replies"   # /api/admin/inquiries/:inquiry_id/replies
         resources :notes, only: :create, controller: "inquiry_notes"       # /api/admin/inquiries/:inquiry_id/notes
       end
-      resources :operators, only: :index                               # /api/admin/operators
+      resources :operators, only: :index                               # /api/admin/operators (inquiry assignee choices)
+      # 運営者・権限の管理 (A1-A7): operator_management_access only. No destroy (operators are never deleted).
+      resources :admin_users, only: %i[index show create update] do    # /api/admin/admin_users
+        member do
+          post :resend_invitation                                      # /api/admin/admin_users/:id/resend_invitation
+          post :send_password_reset                                    # /api/admin/admin_users/:id/send_password_reset
+          post :disable                                                # /api/admin/admin_users/:id/disable
+          post :enable                                                 # /api/admin/admin_users/:id/enable
+        end
+      end
+      # Password setting from the invitation link (no login). The token goes in the body.
+      resource :password_setup, only: :create do                       # POST /api/admin/password_setup
+        post :verify                                                   # POST /api/admin/password_setup/verify
+      end
+      # Password reset from the link an operator manager sent (no login). The token goes in the body.
+      resource :password_reset, only: :create do                       # POST /api/admin/password_reset
+        post :verify                                                   # POST /api/admin/password_reset/verify
+      end
+      resource :password, only: :update                                # PATCH /api/admin/password (own password)
+      # 運営操作履歴 (A3): read only — no update / destroy routes
+      resources :audit_logs, only: %i[index show]                      # /api/admin/audit_logs
       # Reports (通報管理): list / detail / status change. Sanctions are done on the review / product / user screens.
       resources :reports, only: %i[index show update]                  # /api/admin/reports
       # Reviews: list / detail and removal only (no hide / re-show / restore — decided)
@@ -56,7 +78,7 @@ Rails.application.routes.draw do
       end
       # お知らせ配信 (N5-N7): every enabled operator. Draft → publish; editable after publishing. No delete / unpublish.
       resources :announcements, only: %i[index show create update] do  # /api/admin/announcements
-        resource :publication, only: :create, controller: "announcement_publications"  # /api/admin/announcements/:announcement_id/publication
+        resource :publication, only: %i[create destroy], controller: "announcement_publications"  # /api/admin/announcements/:announcement_id/publication (DELETE = retract)
       end
     end
 
@@ -89,6 +111,8 @@ Rails.application.routes.draw do
       resources :training_logs, only: %i[index show create update destroy] do  # /api/my/training_logs
         get :export, on: :collection                                     # /api/my/training_logs/export (CSV, W1)
       end
+      resource :email_change, only: :create                             # POST /api/my/email_change (段階1 1-1)
+      resource :avatar, only: %i[create destroy]                        # POST/DELETE /api/my/avatar (段階1 1-2)
       # 通知 (N1-N9): own notifications mixed with announcements
       resources :notifications, only: %i[index destroy] do              # /api/my/notifications
         get :unread_count, on: :collection                               # /api/my/notifications/unread_count

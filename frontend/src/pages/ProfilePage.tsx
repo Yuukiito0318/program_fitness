@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { Avatar } from '../components/Avatar'
 import { Alert } from '../components/Form'
 import { api, ApiError, apiUrl } from '../lib/api'
 import type { CurrentUser, MessageResponse } from '../types/user'
@@ -19,6 +20,7 @@ export function ProfilePage() {
 
       <section className="card">
         <h2>プロフィール</h2>
+        <AvatarEditor user={user} />
         <dl className="details">
           <dt>ニックネーム</dt>
           <dd>{user.nickname ?? <span className="muted">未設定</span>}</dd>
@@ -50,11 +52,24 @@ export function ProfilePage() {
               {user.email_verified ? '確認済み' : '未確認'}
             </span>
           </dd>
+          {user.unconfirmed_email && (
+            <>
+              <dt>変更の確認待ち</dt>
+              <dd className="break">
+                {user.unconfirmed_email}
+                <div className="hint">新しいアドレスに届いたメールのリンクを開くと、変更が完了します。</div>
+              </dd>
+            </>
+          )}
         </dl>
-        <Link className="button secondary" to="/profile/password">
-          パスワードを変更
-        </Link>
-        <p className="hint">メールアドレスの変更は今後対応予定です。</p>
+        <div className="button-row button-row-wrap">
+          <Link className="button secondary" to="/profile/email">
+            メールアドレスを変更
+          </Link>
+          <Link className="button secondary" to="/profile/password">
+            パスワードを変更
+          </Link>
+        </div>
       </section>
 
       <section className="card">
@@ -183,6 +198,73 @@ function SellerRequirements({ user }: { user: CurrentUser }) {
           : '販売を開始するには、上記の条件をすべて満たす必要があります。'}
       </p>
     </section>
+  )
+}
+
+// プロフィール画像の登録・変更・削除（1-2）。JPEG・PNG・WebP、2MBまで（サーバーでも確認する）。
+function AvatarEditor({ user }: { user: CurrentUser }) {
+  const { setUser } = useAuth()
+  const [result, setResult] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const choose = async (file: File | undefined) => {
+    if (!file) return
+    if (file.size > 2 * 1024 * 1024) {
+      setResult({ kind: 'error', message: '画像は2MBまでです。' })
+      return
+    }
+    setBusy(true)
+    try {
+      const form = new FormData()
+      form.append('avatar', file)
+      const data = await api.upload<{ message: string; user: CurrentUser }>('/api/my/avatar', form)
+      setUser(data.user)
+      setResult({ kind: 'success', message: data.message })
+    } catch (e) {
+      const message = e instanceof ApiError ? (e.fieldErrors.avatar?.[0] ?? e.message) : '登録できませんでした。'
+      setResult({ kind: 'error', message })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const remove = async () => {
+    if (!window.confirm('プロフィール画像を削除しますか？')) return
+    setBusy(true)
+    try {
+      const data = await api.delete<{ message: string; user: CurrentUser }>('/api/my/avatar')
+      setUser(data.user)
+      setResult({ kind: 'success', message: data.message })
+    } catch (e) {
+      setResult({ kind: 'error', message: e instanceof ApiError ? e.message : '削除できませんでした。' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="avatar-editor">
+      <div className="avatar-row">
+        <Avatar url={user.avatar_url} name={user.nickname} size={72} />
+        <div>
+          <label className="button secondary small avatar-upload">
+            {user.avatar_url ? '画像を変更' : '画像を登録'}
+            <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy}
+              onChange={(e) => {
+                void choose(e.target.files?.[0])
+                e.target.value = ''
+              }} />
+          </label>
+          {user.avatar_url && (
+            <button type="button" className="link-button avatar-remove" onClick={remove} disabled={busy}>
+              画像を削除
+            </button>
+          )}
+          <p className="hint">JPEG・PNG・WebP、2MBまで。</p>
+        </div>
+      </div>
+      {result && <p className={result.kind === 'error' ? 'error' : 'hint'}>{result.message}</p>}
+    </div>
   )
 }
 

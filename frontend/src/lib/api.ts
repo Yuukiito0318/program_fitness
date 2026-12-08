@@ -60,7 +60,30 @@ async function request<T>(method: Method, path: string, body?: unknown): Promise
   return data as T
 }
 
+/** multipart/form-data upload (e.g. the profile image). The browser sets the Content-Type with its boundary. */
+async function upload<T>(path: string, form: FormData): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      body: form,
+      credentials: 'same-origin',
+    })
+  } catch {
+    throw new ApiError(0, 'サーバーに接続できませんでした。通信環境を確認してください。')
+  }
+  const data: unknown = await response.json().catch(() => null)
+  if (!response.ok) {
+    const payload = (data ?? {}) as { error?: string; errors?: FieldErrors }
+    const message = payload.error ?? (payload.errors ? '入力内容を確認してください。' : `エラーが発生しました（${response.status}）`)
+    throw new ApiError(response.status, message, payload.errors ?? {}, (data ?? {}) as Record<string, unknown>)
+  }
+  return data as T
+}
+
 export const api = {
+  upload,
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}),

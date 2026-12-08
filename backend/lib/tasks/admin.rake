@@ -1,5 +1,6 @@
 # Operator (運営者) account management from the server command line.
-# This is the ONLY way to create an operator: there is no sign-up form or API for it.
+# Operators can also be invited from the operator screens (/admin/operators) by someone with the operator management
+# permission. The first such operator is given the permission here: rails admin:permissions EMAIL=... OPERATORS=1
 #
 #   ruby bin/rails admin:create EMAIL=staff@example.com NAME="運営 太郎"   # 権限なし（一覧・詳細の閲覧のみ）
 #   ruby bin/rails admin:create EMAIL=... NAME=... MANAGE_USERS=1      # ユーザー運営操作（停止・解除）
@@ -8,6 +9,7 @@
 #   ruby bin/rails admin:create EMAIL=... NAME=... INQUIRIES=1         # 問い合わせ管理（返信・対応状況・担当・内部メモ）
 #   ruby bin/rails admin:create EMAIL=... NAME=... REFUNDS_VIEW=1      # 返金申請の閲覧（一覧・詳細）
 #   ruby bin/rails admin:create EMAIL=... NAME=... REFUNDS_DECIDE=1    # 返金申請の最終判断・例外申請の登録（閲覧も可）
+#   ruby bin/rails admin:create EMAIL=... NAME=... OPERATORS=1         # 運営者管理（招待・権限の変更・無効化・操作履歴の閲覧）
 #   ruby bin/rails admin:permissions EMAIL=... MANAGE_USERS=0 PERSONAL_INFO=1   # 権限の変更（指定した項目のみ）
 #   ruby bin/rails admin:list
 #   ruby bin/rails admin:disable EMAIL=staff@example.com              # 管理者の停止
@@ -43,10 +45,11 @@ namespace :admin do
     yes_no = ->(v) { v ? "あり" : "なし" }
     "ユーザー運営操作:#{yes_no.call(a.user_management_access)}  個人情報:#{yes_no.call(a.personal_info_access)}  " \
       "ニュース管理:#{yes_no.call(a.news_management_access)}  問い合わせ管理:#{yes_no.call(a.inquiry_management_access)}  " \
-      "返金閲覧:#{yes_no.call(a.refund_view_access)}  返金判断:#{yes_no.call(a.refund_decision_access)}"
+      "返金閲覧:#{yes_no.call(a.refund_view_access)}  返金判断:#{yes_no.call(a.refund_decision_access)}  " \
+      "運営者管理:#{yes_no.call(a.operator_management_access)}"
   end
 
-  desc "Create an operator account: EMAIL=... NAME=... [MANAGE_USERS=1] [PERSONAL_INFO=1] [NEWS=1] [INQUIRIES=1] [REFUNDS_VIEW=1] [REFUNDS_DECIDE=1]"
+  desc "Create an operator account: EMAIL=... NAME=... [MANAGE_USERS=1] [PERSONAL_INFO=1] [NEWS=1] [INQUIRIES=1] [REFUNDS_VIEW=1] [REFUNDS_DECIDE=1] [OPERATORS=1]"
   task create: :environment do
     email = ENV["EMAIL"].to_s
     name = ENV["NAME"].to_s
@@ -59,7 +62,9 @@ namespace :admin do
                           news_management_access: ENV["NEWS"] == "1",
                           inquiry_management_access: ENV["INQUIRIES"] == "1",
                           refund_view_access: ENV["REFUNDS_VIEW"] == "1",
-                          refund_decision_access: ENV["REFUNDS_DECIDE"] == "1")
+                          refund_decision_access: ENV["REFUNDS_DECIDE"] == "1",
+                          operator_management_access: ENV["OPERATORS"] == "1",
+                          password_set_at: Time.current)
     if admin.save
       puts "運営者を作成しました: #{admin.email_address}（#{admin.name}） #{permissions_label.call(admin)}"
     else
@@ -75,19 +80,20 @@ namespace :admin do
     end
   end
 
-  desc "Change operator permissions: EMAIL=... [MANAGE_USERS=0|1] [PERSONAL_INFO=0|1] [NEWS=0|1] [INQUIRIES=0|1] [REFUNDS_VIEW=0|1] [REFUNDS_DECIDE=0|1]"
+  desc "Change operator permissions: EMAIL=... [MANAGE_USERS=0|1] [PERSONAL_INFO=0|1] [NEWS=0|1] [INQUIRIES=0|1] [REFUNDS_VIEW=0|1] [REFUNDS_DECIDE=0|1] [OPERATORS=0|1]"
   task permissions: :environment do
     admin = find_admin.call
     changes = {}
     { "MANAGE_USERS" => :user_management_access, "PERSONAL_INFO" => :personal_info_access,
       "NEWS" => :news_management_access, "INQUIRIES" => :inquiry_management_access,
-      "REFUNDS_VIEW" => :refund_view_access, "REFUNDS_DECIDE" => :refund_decision_access }.each do |env, column|
+      "REFUNDS_VIEW" => :refund_view_access, "REFUNDS_DECIDE" => :refund_decision_access,
+      "OPERATORS" => :operator_management_access }.each do |env, column|
       next unless ENV.key?(env)
       abort "#{env} は 0 または 1 で指定してください。" unless %w[0 1].include?(ENV[env])
 
       changes[column] = ENV[env] == "1"
     end
-    abort "MANAGE_USERS / PERSONAL_INFO / NEWS / INQUIRIES / REFUNDS_VIEW / REFUNDS_DECIDE のいずれかを指定してください。" if changes.empty?
+    abort "MANAGE_USERS / PERSONAL_INFO / NEWS / INQUIRIES / REFUNDS_VIEW / REFUNDS_DECIDE / OPERATORS のいずれかを指定してください。" if changes.empty?
 
     admin.update!(changes)
     puts "権限を変更しました: #{admin.email_address}  #{permissions_label.call(admin)}"
@@ -112,7 +118,8 @@ namespace :admin do
   task reset_password: :environment do
     admin = find_admin.call
     password = read_password.call
-    if admin.update(password: password, password_confirmation: password)
+    # Also completes a pending invitation (the invitation link stops working because the password changed).
+    if admin.update(password: password, password_confirmation: password, password_set_at: admin.password_set_at || Time.current)
       admin.admin_sessions.destroy_all
       puts "パスワードを変更しました: #{admin.email_address}"
     else

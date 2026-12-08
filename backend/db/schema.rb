@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_000100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -30,6 +30,34 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000100) do
     t.index ["suspended_by_id"], name: "index_account_suspensions_on_suspended_by_id"
     t.index ["user_id", "lifted_at"], name: "index_account_suspensions_on_user_id_and_lifted_at"
     t.index ["user_id"], name: "index_account_suspensions_on_user_id"
+  end
+
+  create_table "active_storage_attachments", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "record_type", null: false
+    t.bigint "record_id", null: false
+    t.bigint "blob_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["blob_id"], name: "index_active_storage_attachments_on_blob_id"
+    t.index ["record_type", "record_id", "name", "blob_id"], name: "index_active_storage_attachments_uniqueness", unique: true
+  end
+
+  create_table "active_storage_blobs", force: :cascade do |t|
+    t.string "key", null: false
+    t.string "filename", null: false
+    t.string "content_type"
+    t.text "metadata"
+    t.string "service_name", null: false
+    t.bigint "byte_size", null: false
+    t.string "checksum"
+    t.datetime "created_at", null: false
+    t.index ["key"], name: "index_active_storage_blobs_on_key", unique: true
+  end
+
+  create_table "active_storage_variant_records", force: :cascade do |t|
+    t.bigint "blob_id", null: false
+    t.string "variation_digest", null: false
+    t.index ["blob_id", "variation_digest"], name: "index_active_storage_variant_records_uniqueness", unique: true
   end
 
   create_table "admin_audit_logs", force: :cascade do |t|
@@ -68,7 +96,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000100) do
     t.boolean "inquiry_management_access", default: false, null: false
     t.boolean "refund_view_access", default: false, null: false
     t.boolean "refund_decision_access", default: false, null: false
+    t.boolean "operator_management_access", default: false, null: false
+    t.datetime "invitation_sent_at"
+    t.bigint "invited_by_id"
+    t.datetime "password_set_at"
+    t.text "disabled_reason"
+    t.datetime "password_reset_sent_at"
     t.index ["email_address"], name: "index_admin_users_on_email_address", unique: true
+    t.index ["invited_by_id"], name: "index_admin_users_on_invited_by_id"
   end
 
   create_table "announcement_receipts", force: :cascade do |t|
@@ -93,7 +128,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000100) do
     t.bigint "updated_by_id", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "retracted_at"
+    t.bigint "retracted_by_id"
+    t.text "retraction_reason"
     t.index ["created_by_id"], name: "index_announcements_on_created_by_id"
+    t.index ["retracted_by_id"], name: "index_announcements_on_retracted_by_id"
     t.index ["status", "published_at"], name: "index_announcements_on_status_and_published_at"
     t.index ["updated_by_id"], name: "index_announcements_on_updated_by_id"
   end
@@ -564,7 +603,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000100) do
     t.text "withdrawal_reason"
     t.bigint "withdrawn_by_id"
     t.datetime "personal_data_erased_at"
+    t.string "unconfirmed_email"
+    t.datetime "email_change_sent_at"
+    t.string "public_id", null: false
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
+    t.index ["public_id"], name: "index_users_on_public_id", unique: true
     t.index ["withdrawn_at"], name: "index_users_on_withdrawn_at"
     t.index ["withdrawn_by_id"], name: "index_users_on_withdrawn_by_id"
   end
@@ -572,11 +615,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000100) do
   add_foreign_key "account_suspensions", "admin_users", column: "lifted_by_id"
   add_foreign_key "account_suspensions", "admin_users", column: "suspended_by_id"
   add_foreign_key "account_suspensions", "users"
+  add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "admin_audit_logs", "admin_users"
   add_foreign_key "admin_sessions", "admin_users", on_delete: :cascade
+  add_foreign_key "admin_users", "admin_users", column: "invited_by_id"
   add_foreign_key "announcement_receipts", "announcements", on_delete: :cascade
   add_foreign_key "announcement_receipts", "users", on_delete: :cascade
   add_foreign_key "announcements", "admin_users", column: "created_by_id"
+  add_foreign_key "announcements", "admin_users", column: "retracted_by_id"
   add_foreign_key "announcements", "admin_users", column: "updated_by_id"
   add_foreign_key "demo_program_accesses", "programs", on_delete: :nullify
   add_foreign_key "demo_program_accesses", "users", column: "seller_id", on_delete: :nullify

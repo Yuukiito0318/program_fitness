@@ -45,9 +45,18 @@ export function AdminLayout() {
             {admin?.refund_view_access && <NavLink to="/admin/refunds">返金審査</NavLink>}
             <NavLink to="/admin/news">ニュース管理</NavLink>
             <NavLink to="/admin/announcements">お知らせ配信</NavLink>
+            {admin?.operator_management_access && (
+              <>
+                <NavLink to="/admin/operators">運営者管理</NavLink>
+                <NavLink to="/admin/audit-logs">操作履歴</NavLink>
+              </>
+            )}
           </nav>
           <div className="admin-account">
             <span>{admin?.name}</span>
+            <NavLink to="/admin/password" className="admin-account-link">
+              パスワードの変更
+            </NavLink>
             <button type="button" className="link-button" onClick={handleLogout}>
               ログアウト
             </button>

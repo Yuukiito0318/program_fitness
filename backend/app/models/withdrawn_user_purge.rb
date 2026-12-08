@@ -43,6 +43,7 @@ class WithdrawnUserPurge
 
       user.training_logs.destroy_all
       user.favorites.delete_all
+      user.avatar.purge if user.avatar.attached? # 1-2: the profile image is personal data too
       # N9: the user's notifications and their read / hidden records of announcements
       user.notifications.delete_all
       user.announcement_receipts.delete_all
@@ -51,7 +52,7 @@ class WithdrawnUserPurge
       user.update_columns(
         email_address: "erased-user-#{user.id}@#{ERASED_EMAIL_DOMAIN}",
         password_digest: BCrypt::Password.create(SecureRandom.base58(32)),
-        nickname: nil, bio: nil, birth_date: nil, training_started_on: nil,
+        nickname: nil, bio: nil, birth_date: nil, training_started_on: nil, unconfirmed_email: nil, email_change_sent_at: nil,
         email_verified_at: nil, identity_verified_demo_at: nil,
         personal_data_erased_at: now, updated_at: now
       )

@@ -105,6 +105,9 @@ export function SignupPage() {
           errors={errors}
           hint="トレーニング歴は開始年月から自動で計算します"
         />
+        <p className="hint">
+          登録すると、<Link to="/terms">利用規約</Link>と<Link to="/privacy">プライバシーポリシー</Link>に同意したものとみなします（デモ用の仮の文章です）。
+        </p>
         <button type="submit" className="button" disabled={submitting}>
           {submitting ? '登録中…' : '登録する'}
         </button>

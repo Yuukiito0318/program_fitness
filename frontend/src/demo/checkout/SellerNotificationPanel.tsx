@@ -21,13 +21,13 @@ export function SellerNotificationPanel({ program, order }: { program: PublicPro
     <div className="seller-view">
       <div className="seller-view-head">
         <div>
-          <span className="seller-view-label">販売者の画面（デモ）</span>
-          <strong>{program.creator.nickname ?? '販売者'} さんへのお知らせ</strong>
+          <span className="seller-view-label">{program.creator.nickname ?? '販売者'} さん（販売者）</span>
+          <strong>販売者にはこのように通知されます（デモ）</strong>
         </div>
         <span className="demo-badge">デモ通知</span>
       </div>
       <p className="hint seller-view-note">
-        デモ通知です。実際のメール送信・通知は行いません。購入者のお名前・メールアドレス・カード情報・口座情報は販売者に表示されません。
+        この画面は説明用の表示です。実際には、販売者の「通知」に届きます（メールは送りません）。購入者のお名前・メールアドレス・カード情報・口座情報は販売者に表示されません。
       </p>
 
       <h3 className="seller-view-subtitle">通知</h3>

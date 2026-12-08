@@ -5,6 +5,7 @@
 # POST  /api/admin/announcements       作成（下書き） { title, body }
 # PATCH /api/admin/announcements/:id   編集 { title, body }（配信後も編集できる。利用者には最新の内容を表示）
 # POST  /api/admin/announcements/:id/publication  配信（AnnouncementPublicationsController）
+# DELETE /api/admin/announcements/:id/publication 配信取り消し { reason }（P7。取り消し済みは編集・再配信できない）
 #
 # Create / edit / publish are recorded in the operator audit log.
 module Api
@@ -38,6 +39,10 @@ module Api
       end
 
       def update
+        if @announcement.retracted?
+          return render json: { error: "配信を取り消したお知らせは編集できません。新しく作成してください。" }, status: :conflict
+        end
+
         @announcement.assign_attributes(announcement_params.merge(updated_by: current_admin))
         changed = @announcement.changed - %w[updated_by_id]
         if @announcement.save
@@ -69,7 +74,10 @@ module Api
             content_updated_at: a.content_updated_at&.iso8601,
             updated_at: a.updated_at.iso8601,
             created_by: a.created_by.name,
-            updated_by: a.updated_by.name
+            updated_by: a.updated_by.name,
+            retracted_at: a.retracted_at&.iso8601,
+            retracted_by: a.retracted_by&.name,
+            retraction_reason: a.retraction_reason
           }
           json[:body] = a.body if detail
           json

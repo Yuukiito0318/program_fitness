@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { Avatar } from '../../components/Avatar'
 import { Alert } from '../../components/Form'
 import { FavoriteButton } from '../../components/FavoriteButton'
 import { api, ApiError } from '../../lib/api'
@@ -86,6 +87,10 @@ export function PublicProgramPage() {
           <p className="muted">{p.creator.nickname}</p>
         ) : (
           <>
+            <div className="avatar-row">
+              <Avatar url={p.creator.avatar_url} name={p.creator.nickname} size={56} />
+              <strong>{p.creator.nickname ?? '名前未設定'}</strong>
+            </div>
             <dl className="details">
               <dt>ニックネーム</dt>
               <dd>{p.creator.nickname ?? <span className="muted">名前未設定</span>}</dd>

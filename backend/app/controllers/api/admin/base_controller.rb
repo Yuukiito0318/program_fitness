@@ -64,6 +64,13 @@ module Api
           render json: { error: "返金申請を判断する権限がありません。" }, status: :forbidden
         end
 
+        # Operators and the audit log (A1): invite, change permissions, disable / enable, read the audit log.
+        def require_operator_management_access!
+          return if current_admin.operator_management_access?
+
+          render json: { error: "運営者を管理する権限がありません。" }, status: :forbidden
+        end
+
         # Normal operations on user accounts (suspend / unsuspend).
         def require_user_management_access!
           return if current_admin.user_management_access?

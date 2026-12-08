@@ -38,6 +38,7 @@ export function AdminAnnouncementEditorPage() {
   const form = loaded.form
   const a = loaded.announcement
   const published = a?.status === 'published'
+  const retracted = a?.status === 'retracted'
   const set = (key: keyof Form, value: string) => setLoaded({ ...loaded, form: { ...form, [key]: value } })
 
   const handleSave = async (e: FormEvent) => {
@@ -84,15 +85,27 @@ export function AdminAnnouncementEditorPage() {
       <p className="meta">
         <Link to="/admin/announcements">← お知らせ配信</Link>
       </p>
-      <h1>{isNew ? 'お知らせの作成' : published ? 'お知らせの編集（配信済み）' : 'お知らせの編集（下書き）'}</h1>
+      <h1>
+        {isNew ? 'お知らせの作成' : retracted ? 'お知らせ（配信取り消し済み）' : published ? 'お知らせの編集（配信済み）' : 'お知らせの編集（下書き）'}
+      </h1>
       <Alert kind="success">{flash}</Alert>
       {message && <Alert kind={message.kind}>{message.text}</Alert>}
       {a && (
         <dl className="details card announcement-admin-meta">
           <dt>状態</dt>
           <dd>
-            <span className={published ? 'badge ok' : 'badge pending'}>{a.status_label}</span>
+            <span className={published ? 'badge ok' : retracted ? 'badge ng' : 'badge pending'}>{a.status_label}</span>
           </dd>
+          {retracted && (
+            <>
+              <dt>配信を取り消した日時</dt>
+              <dd>
+                {a.retracted_at && formatDateTime(a.retracted_at)}（{a.retracted_by}）
+              </dd>
+              <dt>取り消しの理由</dt>
+              <dd className="pre-wrap">{a.retraction_reason}</dd>
+            </>
+          )}
           <dt>配信日時</dt>
           <dd>{a.published_at ? formatDateTime(a.published_at) : <span className="muted">未配信</span>}</dd>
           <dt>最終更新</dt>
@@ -113,6 +126,13 @@ export function AdminAnnouncementEditorPage() {
         </div>
       )}
 
+      {retracted && a ? (
+        <section className="card">
+          <p className="hint">配信を取り消したお知らせは、利用者の通知一覧に表示されません。編集・再配信はできません（もう一度出すときは新しく作成してください）。</p>
+          <h2>{a.title}</h2>
+          <div className="pre-wrap">{a.body}</div>
+        </section>
+      ) : (
       <form className="card form" onSubmit={handleSave} noValidate>
         <Field
           label="タイトル（必須）"
@@ -145,6 +165,55 @@ export function AdminAnnouncementEditorPage() {
         </div>
         {a && !published && changed && <p className="hint">配信する前に、変更を下書き保存してください。</p>}
       </form>
+      )}
+      {published && a && <RetractForm announcement={a} />}
     </>
+  )
+}
+
+// 配信取り消し（P7）：理由は必須・確認ダイアログ。取り消すと利用者全員の通知一覧から消え、未読の件数にも数えない。
+function RetractForm({ announcement: a }: { announcement: AdminAnnouncement }) {
+  const navigate = useNavigate()
+  const [reason, setReason] = useState('')
+  const [errors, setErrors] = useState<FieldErrors>({})
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!window.confirm(`「${a.title}」の配信を取り消しますか？\n利用者全員の通知一覧から消えます。取り消したお知らせは編集・再配信できません。`)) return
+    setBusy(true)
+    setErrors({})
+    setMessage('')
+    try {
+      const data = await api.delete<{ message: string }>(`/api/admin/announcements/${a.id}/publication`, { reason })
+      navigate('/admin/announcements', { state: { flash: data.message } })
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrors(err.fieldErrors)
+        setMessage(err.message)
+      } else setMessage('取り消せませんでした。')
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form className="card form danger-zone" onSubmit={handleSubmit} noValidate>
+      <h2>配信を取り消す</h2>
+      <Alert kind="error">{message}</Alert>
+      <TextAreaField
+        label="取り消しの理由（必須）"
+        name="reason"
+        rows={3}
+        maxLength={1000}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        errors={errors}
+        hint="運営画面と操作履歴に記録されます（利用者には表示されません）。"
+      />
+      <button type="submit" className="button danger-solid" disabled={busy || !reason.trim()}>
+        {busy ? '処理中…' : '配信を取り消す'}
+      </button>
+    </form>
   )
 }

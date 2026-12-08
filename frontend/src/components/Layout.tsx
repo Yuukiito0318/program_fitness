@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
+import { LegalLinks } from '../pages/legal/LegalPage'
 import { UnreadCountProvider, useUnreadCount } from '../notifications/UnreadCount'
 import { unreadBadge } from '../types/notification'
 import { useMenuToggle } from './useMenuToggle'
@@ -88,6 +89,7 @@ function LayoutInner() {
         <Link to="/news">ニュース</Link>
         <Link to="/programs">プログラムを探す</Link>
         {user ? <Link to="/inquiries">お問い合わせ</Link> : <Link to="/contact">お問い合わせ</Link>}
+        <LegalLinks />
       </footer>
     </>
   )

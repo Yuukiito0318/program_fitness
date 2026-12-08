@@ -149,7 +149,7 @@ export type PublicProgramDetail = Omit<PublicProgramCard, 'creator'> & {
   description: string | null
   target_audience: string | null
   equipment: string | null
-  creator: { nickname: string | null; bio: string | null; training_years: number | null; withdrawn?: boolean }
+  creator: { nickname: string | null; bio: string | null; training_years: number | null; withdrawn?: boolean; avatar_url?: string | null }
 }
 
 export type ProgramSearchResponse = {

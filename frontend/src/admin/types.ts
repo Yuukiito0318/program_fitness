@@ -15,6 +15,8 @@ export type AdminAccount = {
   refund_view_access: boolean
   /** Can approve / reject refund requests and register 72h-exception requests */
   refund_decision_access: boolean
+  /** Can invite operators, change permissions, disable / enable them and read the audit log (A1) */
+  operator_management_access: boolean
 }
 
 type RefundUserRef = { id: number; nickname: string | null; email_address?: string }
@@ -361,12 +363,89 @@ export type AdminUserDetail = AdminUserRow & {
   age?: number | null
 }
 
+/** 運営者・権限の管理（A1-A7） */
+export type OperatorStatus = 'invited' | 'active' | 'disabled'
+
+export const OPERATOR_STATUS_LABELS: Record<OperatorStatus, string> = {
+  invited: '招待中',
+  active: '有効',
+  disabled: '無効',
+}
+
+export const OPERATOR_STATUS_BADGE: Record<OperatorStatus, string> = {
+  invited: 'badge pending',
+  active: 'badge ok',
+  disabled: 'badge ng',
+}
+
+export type PermissionDefinition = { key: string; label: string; description: string }
+
+export type OperatorRow = {
+  id: number
+  name: string
+  email_address: string
+  status: OperatorStatus
+  permissions: Record<string, boolean>
+  last_login_at: string | null
+  created_at: string
+  myself: boolean
+}
+
+export type OperatorDetail = OperatorRow & {
+  invited_by: string | null
+  invitation_sent_at: string | null
+  invitation_expires_at: string | null
+  password_set_at: string | null
+  disabled_at: string | null
+  disabled_reason: string | null
+  history: { id: number; action: string; action_label: string; at: string; by: string; reason: string | null }[]
+  /** A5 / A6: why the operator management permission cannot be removed now (null = it can) */
+  cannot_remove_management: string[] | null
+  /** A5 / A6: why this operator cannot be disabled now (null = it can) */
+  cannot_disable: string[] | null
+  /** P3: why a password-reset email cannot be sent now (null = it can) */
+  cannot_send_password_reset: string[] | null
+  password_reset_sent_at: string | null
+}
+
+export type AuditLogRow = {
+  id: number
+  created_at: string
+  admin_user: { id: number; name: string }
+  action: string
+  action_label: string
+  target_type: string | null
+  target_type_label: string | null
+  target_id: number | null
+  target_label: string | null
+  target_path: string | null
+}
+
+export type AuditLogDetail = AuditLogRow & { metadata: Record<string, unknown>; ip_address: string | null }
+
+export type AuditLogListResponse = {
+  audit_logs: AuditLogRow[]
+  total: number
+  page: number
+  per_page: number
+  total_pages: number
+  filter_options: {
+    actions: { value: string; label: string }[]
+    target_types: { value: string; label: string }[]
+    admin_users: { value: number; label: string }[]
+  }
+}
+
 /** お知らせ配信（N5-N7） */
 export type AdminAnnouncement = {
   id: number
   title: string
-  status: 'draft' | 'published'
+  /** retracted = 配信取り消し済み（P7） */
+  status: 'draft' | 'published' | 'retracted'
   status_label: string
+  retracted_at: string | null
+  retracted_by: string | null
+  retraction_reason: string | null
   published_at: string | null
   /** Title / body changed after publishing (shown to users as 「更新：日時」) */
   content_updated_at: string | null

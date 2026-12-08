@@ -4,6 +4,7 @@ import {
   adminLogin,
   ADMINS,
   expectNoOverflow,
+  invitationToken,
   login,
   openPublicProgram,
   openPurchase,
@@ -197,6 +198,67 @@ test('notifications: list, announcement, operator announcement screens', async (
   await page.goto('/admin/announcements/new')
   await expect(page.getByRole('heading', { name: 'お知らせの作成' })).toBeVisible()
   await capture(page, testInfo, 'admin-13-announcement-new')
+})
+
+// 運営者・権限の管理と運営操作履歴、招待のリンクから開くパスワード設定
+test('operators: list, detail, invite, audit log, password setup', async ({ page }, testInfo) => {
+  await adminLogin(page, ADMINS.full)
+  await page.goto('/admin/operators')
+  await expect(page.locator('tr.admin-row').first()).toBeVisible()
+  await capture(page, testInfo, 'admin-14-operators')
+  await page.getByRole('link', { name: 'E2E新しい運営者' }).click()
+  await expect(page.getByRole('heading', { name: '招待・無効化・有効化の履歴' })).toBeVisible()
+  await capture(page, testInfo, 'admin-15-operator-detail')
+  await page.goto('/admin/operators/new')
+  await expect(page.getByRole('heading', { name: '運営者を招待' })).toBeVisible()
+  await capture(page, testInfo, 'admin-16-operator-invite')
+  await page.goto('/admin/audit-logs')
+  await expect(page.locator('tr.admin-row').first()).toBeVisible()
+  await capture(page, testInfo, 'admin-17-audit-logs')
+  await page.goto('/admin/audit-logs?action_type=invite_admin') // the log grows with every run; filter to find the row
+  await page.locator('tr.admin-row', { hasText: '運営者の招待' }).first().getByRole('link').click()
+  await expect(page.getByRole('heading', { name: '操作履歴の詳細' })).toBeVisible()
+  await capture(page, testInfo, 'admin-18-audit-log-detail')
+
+  await page.context().clearCookies()
+  await page.goto(`/admin/set-password?token=${encodeURIComponent(invitationToken('invited@e2e.test'))}`)
+  await expect(page.getByRole('button', { name: 'パスワードを設定する' })).toBeVisible()
+  await capture(page, testInfo, 'admin-19-password-setup')
+})
+
+// パスワードの変更・再設定、取り消し済みのお知らせ
+test('admin passwords and a retracted announcement', async ({ page }, testInfo) => {
+  await adminLogin(page, ADMINS.full)
+  await page.goto('/admin/password')
+  await expect(page.getByRole('heading', { name: 'パスワードの変更' })).toBeVisible()
+  await capture(page, testInfo, 'admin-20-password-change')
+  await page.goto('/admin/announcements?status=retracted')
+  await page.getByRole('link', { name: 'E2E 取り消すお知らせ' }).click()
+  await expect(page.getByRole('heading', { name: 'お知らせ（配信取り消し済み）' })).toBeVisible()
+  await capture(page, testInfo, 'admin-22-announcement-retracted')
+
+  await page.context().clearCookies()
+  await page.goto(`/admin/reset-password?token=${encodeURIComponent(invitationToken('reset-screen@e2e.test', 'password_reset'))}`)
+  await expect(page.getByRole('button', { name: '新しいパスワードを設定する' })).toBeVisible()
+  await capture(page, testInfo, 'admin-21-password-reset')
+})
+
+// 段階1：メールアドレスの変更、利用規約などのページ
+test('stage 1: email change form and legal pages', async ({ page }, testInfo) => {
+  for (const [path, name] of [
+    ['/terms', 'user-50-terms'],
+    ['/privacy', 'user-51-privacy'],
+    ['/tokushoho', 'user-52-tokushoho'],
+    ['/data-after-withdrawal', 'user-53-data-after-withdrawal'],
+  ]) {
+    await page.goto(path)
+    await expect(page.locator('.legal-page h1')).toBeVisible()
+    await capture(page, testInfo, name)
+  }
+  await login(page, USERS.buyer)
+  await page.goto('/profile/email')
+  await expect(page.getByRole('heading', { name: 'メールアドレスの変更' })).toBeVisible()
+  await capture(page, testInfo, 'user-54-email-change')
 })
 
 test('hamburger menus opened (375px only)', async ({ page }, testInfo) => {

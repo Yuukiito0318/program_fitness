@@ -41,7 +41,7 @@ module PublicProgramJson
         return json
       end
 
-      json = { nickname: user.nickname, training_years: user.training_years, withdrawn: false }
+      json = { nickname: user.nickname, training_years: user.training_years, withdrawn: false, avatar_url: user.avatar_path }
       json[:bio] = user.bio if with_bio
       json
     end

@@ -13,6 +13,10 @@ export type CurrentUser = {
   training_years: number
   seller_requirements: import('./program').SellerRequirements
   created_at: string
+  /** 1-1: the new address waiting for its confirmation link (null when none) */
+  unconfirmed_email: string | null
+  /** 1-2: the profile image (null = default look) */
+  avatar_url: string | null
 }
 
 export type UserResponse = { user: CurrentUser }

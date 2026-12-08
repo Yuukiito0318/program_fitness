@@ -34,6 +34,9 @@ import { RefundRequestPage } from './pages/purchases/RefundRequestPage'
 import { SalesRefundDetailPage } from './pages/sales/SalesRefundDetailPage'
 import { SalesRefundListPage } from './pages/sales/SalesRefundListPage'
 import { MyReportsPage } from './pages/reports/MyReportsPage'
+import { ConfirmEmailChangePage } from './pages/ConfirmEmailChangePage'
+import { EmailChangePage } from './pages/EmailChangePage'
+import { LegalPage } from './pages/legal/LegalPage'
 import { AnnouncementPage } from './pages/notifications/AnnouncementPage'
 import { NotificationsPage } from './pages/notifications/NotificationsPage'
 import { WithdrawalCompletePage } from './pages/withdrawal/WithdrawalCompletePage'
@@ -71,6 +74,13 @@ function App() {
         <Route path="profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
         <Route path="profile/edit" element={<RequireAuth><ProfileEditPage /></RequireAuth>} />
         <Route path="profile/password" element={<RequireAuth><ChangePasswordPage /></RequireAuth>} />
+        <Route path="profile/email" element={<RequireAuth><EmailChangePage /></RequireAuth>} />
+        <Route path="confirm-email-change" element={<ConfirmEmailChangePage />} />
+        {/* 利用規約など（ログイン不要, 1-3） */}
+        <Route path="terms" element={<LegalPage key="terms" kind="terms" />} />
+        <Route path="privacy" element={<LegalPage key="privacy" kind="privacy" />} />
+        <Route path="tokushoho" element={<LegalPage key="tokushoho" kind="tokushoho" />} />
+        <Route path="data-after-withdrawal" element={<LegalPage key="data" kind="data" />} />
         {/* 通知（出来事の通知と運営からのお知らせ） */}
         <Route path="notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
         <Route path="notifications/announcements/:id" element={<RequireAuth><AnnouncementPage /></RequireAuth>} />

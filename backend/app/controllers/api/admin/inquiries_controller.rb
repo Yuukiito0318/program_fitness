@@ -60,7 +60,8 @@ module Api
         end
         if params.key?(:assigned_admin_id)
           admin_id = params[:assigned_admin_id].presence
-          if admin_id && !AdminUser.enabled.exists?(id: admin_id)
+          # Invited (password not set) and disabled operators cannot be assigned
+          if admin_id && !AdminUser.enabled.activated.exists?(id: admin_id)
             return render_field_error("assigned_admin_id", "担当者が正しくありません")
           end
 

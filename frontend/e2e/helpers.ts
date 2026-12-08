@@ -1,4 +1,33 @@
+import { execFileSync } from 'node:child_process'
+import { resolve } from 'node:path'
 import { expect, type Page, type TestInfo } from '@playwright/test'
+
+/**
+ * The invitation link token of an invited operator, read from the dedicated E2E database (e2e/invitation-token.ps1).
+ * Test-environment emails are never sent, so the checks take the link this way instead of from an email.
+ */
+/** A user's email-change confirmation token, read from the dedicated E2E database (e2e/email-change-token.ps1). */
+export function emailChangeToken(email: string): string {
+  const script = resolve(process.cwd(), 'e2e', 'email-change-token.ps1')
+  const out = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Email', email], {
+    encoding: 'utf8',
+    timeout: 120_000,
+  })
+  const token = out.match(/^TOKEN=(\S+)$/m)?.[1]
+  if (!token) throw new Error(`no email-change token for ${email}`)
+  return token
+}
+
+export function invitationToken(email: string, purpose: 'invitation' | 'password_reset' = 'invitation'): string {
+  const script = resolve(process.cwd(), 'e2e', 'invitation-token.ps1') // npm run e2e runs in frontend/
+  const out = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Email', email, '-Purpose', purpose], {
+    encoding: 'utf8',
+    timeout: 120_000,
+  })
+  const token = out.match(/^TOKEN=(\S+)$/m)?.[1]
+  if (!token) throw new Error(`no invitation token for ${email}`)
+  return token
+}
 
 // Accounts created by `rails e2e:seed` in the dedicated E2E database (dummy passwords for E2E only).
 export const USER_PASSWORD = 'e2e-password-1234'

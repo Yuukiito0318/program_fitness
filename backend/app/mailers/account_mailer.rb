@@ -43,6 +43,22 @@ class AccountMailer < ApplicationMailer
     mail subject: "【program fitness】アカウントの利用停止解除のお知らせ", to: user.email_address
   end
 
+  # メールアドレスの変更の確認（1-1）: sent to the NEW address; the change happens when the link is opened.
+  def email_change_confirmation(user)
+    @user = user
+    @url = frontend_url("/confirm-email-change", token: user.generate_token_for(:email_change))
+    @expires_in_hours = (User::EMAIL_VERIFICATION_EXPIRES_IN / 1.hour).to_i
+    mail subject: "【program fitness】メールアドレス変更の確認", to: user.unconfirmed_email
+  end
+
+  # メールアドレスが変更されたお知らせ（1-1）: sent to the OLD address after the change.
+  def email_changed(user, old_email)
+    @user = user
+    @changed_at = Time.current
+    @support_contact = support_contact
+    mail subject: "【program fitness】メールアドレスが変更されました", to: old_email
+  end
+
   # 本人の退会の完了（F3）：完了したこと・退会日時・保存期間とその後の削除・心当たりがない場合の問い合わせ先。
   # email: the address at the time of the withdrawal (passed explicitly; the mail is sent in the background).
   def account_withdrawn(user, email)

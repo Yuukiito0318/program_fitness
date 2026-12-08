@@ -6,7 +6,8 @@ module Api
       before_action :require_inquiry_management_access!
 
       def index
-        render json: { operators: AdminUser.enabled.order(:id).map { |a| { id: a.id, name: a.name } } }
+        # Only operators who can log in: invited (password not set) and disabled operators are never offered.
+        render json: { operators: AdminUser.enabled.activated.order(:id).map { |a| { id: a.id, name: a.name } } }
       end
     end
   end

@@ -29,15 +29,23 @@
   font-size: 0.8125rem;
 }
 
+/* Each item stays on one line; when the items do not fit in one row (e.g. with 運営者管理・操作履歴), the menu wraps
+   to a second row instead of breaking labels into two lines. */
 .admin-nav {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   flex: 1;
 }
 
 .admin-nav a {
   color: #cfd8e3;
   text-decoration: none;
+  white-space: nowrap;
+}
+
+.admin-account {
+  white-space: nowrap;
 }
 
 .admin-nav a.active {
@@ -473,4 +481,99 @@
 
 .preview-frame .news-article {
   margin-bottom: 0;
+}
+
+/* ---------- 運営者・権限の管理（A1-A7）・運営操作履歴（A3） ---------- */
+.permission-list {
+  margin: 8px 0 16px;
+  padding: 0;
+  border: none;
+}
+
+.permission-list legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.permission-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.permission-item input {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+
+.permission-item > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.permission-description {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.permission-locked {
+  color: var(--ng);
+  font-size: 0.8125rem;
+}
+
+.audit-filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 800px) {
+  .audit-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .admin-filters.audit-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.audit-metadata {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-password-setup .card {
+  margin-top: 16px;
+}
+
+/* ---------- パスワードの変更（P1） ---------- */
+.admin-account {
+  flex-wrap: wrap;
+}
+
+.admin-account-link {
+  color: #cfd8e3;
+  text-decoration: none;
+}
+
+.admin-account-link.active {
+  color: #fff;
+  font-weight: 600;
+}
+
+.admin-narrow-form {
+  max-width: 560px;
 }
