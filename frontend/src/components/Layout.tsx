@@ -44,7 +44,7 @@ function LayoutInner() {
     <>
       <header className="site-header" ref={menu.containerRef}>
         <Link to="/" className="brand">
-          program fitness
+          program <span className="brand-accent">fitness</span>
         </Link>
         <button
           ref={menu.buttonRef}
@@ -76,8 +76,12 @@ function LayoutInner() {
             </>
           ) : user === null ? (
             <>
-              <NavLink to="/login">ログイン</NavLink>
-              <NavLink to="/signup">新規登録</NavLink>
+              <NavLink to="/login" className="nav-cta-outline">
+                ログイン
+              </NavLink>
+              <NavLink to="/signup" className="nav-cta">
+                新規登録
+              </NavLink>
             </>
           ) : null}
         </nav>

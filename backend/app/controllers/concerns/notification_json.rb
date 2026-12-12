@@ -35,7 +35,7 @@ module NotificationJson
         body: body.length > ANNOUNCEMENT_EXCERPT_LENGTH ? "#{body[0, ANNOUNCEMENT_EXCERPT_LENGTH]}…" : body,
         link_path: "/notifications/announcements/#{announcement.id}",
         read: feed.announcement_read?(announcement),
-        created_at: announcement.published_at.iso8601,
+        created_at: announcement.delivered_at.iso8601,
         updated_at: announcement.content_updated_at&.iso8601
       }
     end
@@ -45,7 +45,7 @@ module NotificationJson
         id: announcement.id,
         title: announcement.title,
         body: announcement.body,
-        published_at: announcement.published_at.iso8601,
+        published_at: announcement.delivered_at.iso8601,
         updated_at: announcement.content_updated_at&.iso8601
       }
     end

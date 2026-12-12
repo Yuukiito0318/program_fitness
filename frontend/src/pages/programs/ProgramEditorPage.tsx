@@ -3,25 +3,42 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { Alert, Field, FieldMessages, SelectField, TextAreaField } from '../../components/Form'
 import { api, ApiError, type FieldErrors } from '../../lib/api'
 import {
-  CATEGORY_LABELS,
+  ADMIN_LOCKED_STATUSES,
+  CATEGORIES_BY_GENRE,
+  categoryOptions,
   DURATION_UNITS,
+  genreOptions,
+  isWellnessGenre,
   PRICE_MAX,
   PRICE_MIN,
   type DurationUnit,
   type ProgramDetail,
+  type ProgramGenre,
 } from '../../types/program'
 
 // Technical limits (same as the backend).
 const MAX_DAYS = 14
 const MAX_EXERCISES = 30
 
-type ExerciseForm = { key: string; name: string; sets: string; reps: string; weight: string; rest: string; note: string }
-type DayForm = { key: string; name: string; note: string; exercises: ExerciseForm[] }
+type ExerciseForm = {
+  key: string
+  name: string
+  sets: string
+  reps: string
+  weight: string
+  rest: string
+  note: string
+  /** D3: 時間（分）・距離（km） */
+  duration_minutes: string
+  distance_km: string
+}
+type DayForm = { key: string; name: string; note: string; meal_note: string; exercises: ExerciseForm[] }
 type ProgramForm = {
   title: string
   description: string
   target_audience: string
   equipment: string
+  genre: ProgramGenre
   category: string
   duration_value: string
   duration_unit: string
@@ -33,14 +50,17 @@ type ProgramForm = {
 let keySeq = 0
 const newKey = () => `k${++keySeq}`
 
-const emptyExercise = (): ExerciseForm => ({ key: newKey(), name: '', sets: '', reps: '', weight: '', rest: '', note: '' })
-const emptyDay = (n: number): DayForm => ({ key: newKey(), name: `Day${n}`, note: '', exercises: [emptyExercise()] })
+const emptyExercise = (): ExerciseForm => ({
+  key: newKey(), name: '', sets: '', reps: '', weight: '', rest: '', note: '', duration_minutes: '', distance_km: '',
+})
+const emptyDay = (n: number): DayForm => ({ key: newKey(), name: `Day${n}`, note: '', meal_note: '', exercises: [emptyExercise()] })
 
 const emptyForm = (): ProgramForm => ({
   title: '',
   description: '',
   target_audience: '',
   equipment: '',
+  genre: 'training',
   category: '',
   duration_value: '',
   duration_unit: 'week',
@@ -55,6 +75,7 @@ function toForm(p: ProgramDetail): ProgramForm {
     description: p.description ?? '',
     target_audience: p.target_audience ?? '',
     equipment: p.equipment ?? '',
+    genre: p.genre,
     category: p.category ?? '',
     duration_value: p.duration_value?.toString() ?? '',
     duration_unit: p.duration_unit ?? 'week',
@@ -64,6 +85,7 @@ function toForm(p: ProgramDetail): ProgramForm {
       key: newKey(),
       name: d.name,
       note: d.note ?? '',
+      meal_note: d.meal_note ?? '',
       exercises: d.exercises.map((e) => ({
         key: newKey(),
         name: e.name,
@@ -72,6 +94,8 @@ function toForm(p: ProgramDetail): ProgramForm {
         weight: e.weight ?? '',
         rest: e.rest ?? '',
         note: e.note ?? '',
+        duration_minutes: e.duration_minutes?.toString() ?? '',
+        distance_km: e.distance_km?.toString() ?? '',
       })),
     })),
   }
@@ -86,6 +110,7 @@ function toPayload(f: ProgramForm) {
       description: f.description,
       target_audience: f.target_audience,
       equipment: f.equipment,
+      genre: f.genre,
       category: f.category,
       // Send the unit only together with a value (an empty duration is allowed for drafts).
       duration_value: numberOrNull(f.duration_value),
@@ -95,6 +120,7 @@ function toPayload(f: ProgramForm) {
       days: f.days.map((d) => ({
         name: d.name,
         note: d.note,
+        meal_note: d.meal_note,
         exercises: d.exercises.map((e) => ({
           name: e.name,
           sets: numberOrNull(e.sets),
@@ -102,6 +128,8 @@ function toPayload(f: ProgramForm) {
           weight: e.weight,
           rest: e.rest,
           note: e.note,
+          duration_minutes: numberOrNull(e.duration_minutes),
+          distance_km: numberOrNull(e.distance_km),
         })),
       })),
     },
@@ -139,8 +167,8 @@ export function ProgramEditorPage() {
     return (
       <>
         <Alert kind="info">
-          {locked.status === 'admin_suspended'
-            ? '運営により停止中のため、編集できません。詳しくはプレビューの停止理由をご確認ください。'
+          {ADMIN_LOCKED_STATUSES.includes(locked.status)
+            ? `${locked.status_label}のため、編集できません。詳しくはプレビューの理由をご確認ください。`
             : locked.buyers_count > 0
             ? '購入者がいるプログラムは、内容を変更できません。'
             : `${locked.status_label}のプログラムは編集できません。購入者がいない場合は、下書きに戻してから編集してください。`}
@@ -161,6 +189,10 @@ export function ProgramEditorPage() {
     updateDay(i, { exercises: form.days[i].exercises.map((e, idx) => (idx === j ? { ...e, ...patch } : e)) })
 
   const unit = DURATION_UNITS[(form.duration_unit as DurationUnit) || 'week']
+  const wellness = isWellnessGenre(form.genre)
+  // D2: the category choices follow the genre; a category of another genre is cleared when the genre changes.
+  const changeGenre = (genre: ProgramGenre) =>
+    setForm({ ...form, genre, category: form.category in CATEGORIES_BY_GENRE[genre] ? form.category : '' })
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -203,13 +235,22 @@ export function ProgramEditorPage() {
             hint="下書きはタイトルだけで保存できます"
           />
           <SelectField
+            label="ジャンル"
+            name="genre"
+            value={form.genre}
+            onChange={(e) => changeGenre(e.target.value as ProgramGenre)}
+            errors={errors}
+            options={genreOptions()}
+            hint="区分の選択肢はジャンルに合わせて変わります"
+          />
+          <SelectField
             label="区分"
             name="category"
             value={form.category}
             onChange={(e) => set('category', e.target.value)}
             errors={errors}
             placeholder="選択してください"
-            options={Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label }))}
+            options={categoryOptions(form.genre)}
           />
           <div className="field-row">
             <Field
@@ -239,10 +280,11 @@ export function ProgramEditorPage() {
             label="分割法"
             name="split_method"
             maxLength={100}
-            placeholder="例：4分割（胸・背中・脚・肩腕）"
+            placeholder={wellness ? '例：毎日（朝・夜）' : '例：4分割（胸・背中・脚・肩腕）'}
             value={form.split_method}
             onChange={(e) => set('split_method', e.target.value)}
             errors={errors}
+            hint={wellness ? '任意（ダイエット・健康では、販売に必須の項目ではありません）' : undefined}
           />
           <Field
             label="販売価格（円）"
@@ -370,6 +412,7 @@ export function ProgramEditorPage() {
                   onChange={(e) => updateExercise(i, j, { name: e.target.value })}
                   errors={errors}
                 />
+                {/* セット数・回数・重量・休憩・時間・距離は、どれも任意（種目名だけ必須。D3 の仮定） */}
                 <div className="field-grid">
                   <Field
                     label="セット数"
@@ -409,6 +452,31 @@ export function ProgramEditorPage() {
                     onChange={(e) => updateExercise(i, j, { rest: e.target.value })}
                     errors={errors}
                   />
+                  <Field
+                    label="時間（分）"
+                    name={`days.${i}.exercises.${j}.duration_minutes`}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={600}
+                    placeholder="例：30"
+                    value={ex.duration_minutes}
+                    onChange={(e) => updateExercise(i, j, { duration_minutes: e.target.value })}
+                    errors={errors}
+                  />
+                  <Field
+                    label="距離（km）"
+                    name={`days.${i}.exercises.${j}.distance_km`}
+                    type="number"
+                    inputMode="decimal"
+                    min={0.01}
+                    max={100}
+                    step={0.01}
+                    placeholder="例：2.5"
+                    value={ex.distance_km}
+                    onChange={(e) => updateExercise(i, j, { distance_km: e.target.value })}
+                    errors={errors}
+                  />
                 </div>
                 <Field
                   label="メモ"
@@ -437,6 +505,17 @@ export function ProgramEditorPage() {
               value={day.note}
               onChange={(e) => updateDay(i, { note: e.target.value })}
               errors={errors}
+            />
+            <TextAreaField
+              label="この日の食事のメモ（任意）"
+              name={`days.${i}.meal_note`}
+              rows={2}
+              maxLength={1000}
+              placeholder="例：朝はたんぱく質を多めに。夜は野菜を中心に"
+              value={day.meal_note}
+              onChange={(e) => updateDay(i, { meal_note: e.target.value })}
+              errors={errors}
+              hint="自由に書けます（カロリーの計算はしません）"
             />
           </section>
         ))}

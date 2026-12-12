@@ -1,13 +1,11 @@
-import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { Alert, SelectField } from '../../components/Form'
-import { api, ApiError } from '../../lib/api'
+import { useLatestQuery } from '../../lib/useLatestQuery'
 import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import { OPERATOR_STATUS_BADGE, OPERATOR_STATUS_LABELS, type OperatorRow, type PermissionDefinition } from '../types'
 
-type Result = { key: string; data?: { admin_users: OperatorRow[]; permission_definitions: PermissionDefinition[] }; error?: string }
 
 // 運営者管理の一覧（A1）：名前・メールアドレス・権限・状態（招待中・有効・無効）・最終ログイン。900px 以下はカード表示。
 export function AdminOperatorListPage() {
@@ -15,17 +13,9 @@ export function AdminOperatorListPage() {
   const flash = (useLocation().state as { flash?: string } | null)?.flash
   const [params, setParams] = useSearchParams()
   const key = params.toString()
-  const [result, setResult] = useState<Result | null>(null)
-  const loading = result?.key !== key
   const allowed = admin?.operator_management_access ?? false
 
-  useEffect(() => {
-    if (!allowed) return
-    api
-      .get<NonNullable<Result['data']>>(`/api/admin/admin_users${key ? `?${key}` : ''}`)
-      .then((data) => setResult({ key, data }))
-      .catch((e: unknown) => setResult({ key, error: e instanceof ApiError ? e.message : '読み込みに失敗しました。' }))
-  }, [key, allowed])
+  const { result, loading } = useLatestQuery<{ admin_users: OperatorRow[]; permission_definitions: PermissionDefinition[] }>(allowed ? `/api/admin/admin_users${key ? `?${key}` : ''}` : null)
 
   if (!allowed) return <Alert kind="error">運営者を管理する権限がありません。</Alert>
 

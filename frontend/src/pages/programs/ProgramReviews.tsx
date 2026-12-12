@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { Alert } from '../../components/Form'
-import { ReportButton } from '../../components/ReportButton'
+import { PublicReviewItem } from '../../components/PublicReviewItem'
 import { StarDisplay } from '../../components/Stars'
 import { api, ApiError } from '../../lib/api'
-import { formatDateTime } from '../../types/program'
 import type { PublicReviewList } from '../../types/review'
 
 type Loaded = { key: string; data?: PublicReviewList; error?: string }
 
 // 公開のレビュー一覧（表示中のものだけ）と星の平均・件数。投稿者はニックネームのみ。
-export function ProgramReviews({ programId }: { programId: number }) {
+export function ProgramReviews({ programId, seller }: { programId: number; seller?: { public_id: string; nickname: string | null } }) {
   const [page, setPage] = useState(1)
   const key = `${programId}:${page}`
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -41,29 +41,15 @@ export function ProgramReviews({ programId }: { programId: number }) {
               <span className="muted">まだレビューはありません。</span>
             )}
           </div>
+          {seller && (
+            <p className="meta">
+              販売者：<Link to={`/sellers/${seller.public_id}`}>{seller.nickname ?? '名前未設定'}</Link>
+            </p>
+          )}
           <p className="hint">購入から10日以上たった購入者が投稿したレビューです。</p>
           <ul className="review-list">
             {data.reviews.map((r) => (
-              <li key={r.id} className="review-item">
-                <div className="review-item-head">
-                  <StarDisplay rating={r.rating} />
-                  {r.author_withdrawn ? (
-                    <span className="muted">{r.nickname}</span>
-                  ) : (
-                    <strong>{r.nickname ?? '名前未設定'}</strong>
-                  )}
-                  <span className="muted">{formatDateTime(r.created_at)}</span>
-                  {r.edited && r.edited_at && <span className="muted">（編集済み：{formatDateTime(r.edited_at)}）</span>}
-                </div>
-                <p className="review-item-body">{r.body}</p>
-                <div className="report-links">
-                  <ReportButton target={{ target_kind: 'review', review_id: r.id }} label="このレビューを通報する" />
-                  {/* F6: a withdrawn author cannot be reported as a user (the review itself still can) */}
-                  {!r.author_withdrawn && (
-                    <ReportButton target={{ target_kind: 'user', context: 'review_author', review_id: r.id }} label="投稿者を通報する" />
-                  )}
-                </div>
-              </li>
+              <PublicReviewItem key={r.id} review={r} />
             ))}
           </ul>
           {data.total_pages > 1 && (

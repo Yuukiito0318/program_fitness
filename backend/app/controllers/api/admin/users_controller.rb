@@ -2,6 +2,9 @@
 #   q          ニックネーム（個人情報の閲覧権限がある運営者はメールアドレスも）で部分一致、またはユーザーID（"12" / "#12"）
 #   status     active（利用中）/ suspended（停止中）/ withdrawn（退会済み。保存期間中と個人情報削除済みの両方）
 #   registered_from / registered_to  登録日（YYYY-MM-DD）
+#   age_check  met / not_met：年齢確認の状態（販売者条件の自己申告＝18歳以上・トレーニング歴3年以上を満たすか。4-3）
+#   identity   verified / unverified：本人確認（デモ）が済んでいるか（4-3）
+#   training_years_min / training_years_max  トレーニング歴（年。開始年月から数えた満年数。4-3）
 #   page
 # GET /api/admin/users/:id  ユーザー詳細（閲覧を操作履歴に記録）
 #
@@ -12,28 +15,10 @@ module Api
     class UsersController < BaseController
       PER_PAGE = 20
 
-      def index
-        users = User.order(created_at: :desc, id: :desc)
-        if (q = params[:q].to_s.strip.first(100)).present?
-          pattern = "%#{User.sanitize_sql_like(q)}%"
-          conditions = [ "users.nickname ILIKE :p" ]
-          conditions << "users.email_address ILIKE :p" if current_admin.personal_info_access?
-          # User ID ("12" or "#12"), the same as the refund review list. Not personal information.
-          id = q[/\A#?(\d+)\z/, 1]&.to_i
-          conditions << "users.id = :id" if id
-          users = users.where(conditions.join(" OR "), p: pattern, id: id)
-        end
-        # A withdrawn user counts as withdrawn (not suspended / active) even if a suspension is still in effect.
-        users = users.suspended.not_withdrawn if params[:status] == "suspended"
-        users = users.not_suspended.not_withdrawn if params[:status] == "active"
-        users = users.withdrawn if params[:status] == "withdrawn"
-        if (from = parse_date(params[:registered_from]))
-          users = users.where(created_at: from.beginning_of_day..)
-        end
-        if (to = parse_date(params[:registered_to]))
-          users = users.where(created_at: ..to.end_of_day)
-        end
+      before_action :require_csv_export_access!, only: :export
 
+      def index
+        users = filtered_users
         total = users.count
         page = [ params[:page].to_i, 1 ].max
         records = users.offset((page - 1) * PER_PAGE).limit(PER_PAGE).to_a
@@ -48,6 +33,23 @@ module Api
         }
       end
 
+      # GET /api/admin/users/export  CSV出力（4-1。今の検索の条件のまま）
+      def export
+        send_admin_csv(list: "users", scope: filtered_users, columns: [
+          { header: "ユーザーID", value: ->(u) { u.id } },
+          { header: "ニックネーム", value: ->(u) { csv_user_name(u) } },
+          { header: "アカウント状態", value: ->(u) { USER_STATUS_LABELS[user_status(u, suspended: csv_suspended_ids.include?(u.id))] } },
+          { header: "登録日時", value: ->(u) { csv_time(u.created_at) } },
+          { header: "メールアドレスの確認", value: ->(u) { u.personal_data_erased? ? nil : csv_yes(u.email_verified?) } },
+          { header: "トレーニング歴（年）", value: ->(u) { u.training_years } },
+          { header: "販売者条件（年齢・トレーニング歴の自己申告）", value: ->(u) { u.personal_data_erased? ? nil : csv_yes(u.seller_requirements[:self_declared_requirements_met]) } },
+          { header: "本人確認（デモ）", value: ->(u) { u.personal_data_erased? ? nil : csv_yes(u.identity_verified?) } },
+          { header: "退会日時", value: ->(u) { csv_time(u.withdrawn_at) } },
+          { header: "メールアドレス", value: ->(u) { csv_user_email(u) }, personal: true },
+          { header: "生年月日", value: ->(u) { u.birth_date&.iso8601 }, personal: true }
+        ])
+      end
+
       def show
         user = User.find_by(id: params[:id])
         return render json: { error: "ユーザーが見つかりません。" }, status: :not_found unless user
@@ -56,7 +58,63 @@ module Api
         render json: { user: user_detail_json(user) }
       end
 
+      USER_STATUS_LABELS = { "active" => "利用中", "suspended" => "停止中", "withdrawn" => "退会済み",
+                             "erased" => "退会済み（個人情報削除済み）" }.freeze
+
       private
+        def filtered_users
+          users = User.order(created_at: :desc, id: :desc)
+          if (q = params[:q].to_s.strip.first(100)).present?
+            pattern = "%#{User.sanitize_sql_like(q)}%"
+            conditions = [ "users.nickname ILIKE :p" ]
+            conditions << "users.email_address ILIKE :p" if current_admin.personal_info_access?
+            # User ID ("12" or "#12"), the same as the refund review list. Not personal information.
+            id = q[/\A#?(\d+)\z/, 1]&.to_i
+            conditions << "users.id = :id" if id
+            users = users.where(conditions.join(" OR "), p: pattern, id: id)
+          end
+          # A withdrawn user counts as withdrawn (not suspended / active) even if a suspension is still in effect.
+          users = users.suspended.not_withdrawn if params[:status] == "suspended"
+          users = users.not_suspended.not_withdrawn if params[:status] == "active"
+          users = users.withdrawn if params[:status] == "withdrawn"
+          if (from = parse_date(params[:registered_from]))
+            users = users.where(created_at: from.beginning_of_day..)
+          end
+          if (to = parse_date(params[:registered_to]))
+            users = users.where(created_at: ..to.end_of_day)
+          end
+          filter_by_requirements(users)
+        end
+
+        # 4-3: the same rules as User#seller_requirements / #training_years, as conditions on the dates.
+        # Users without a birth date / training start month never meet them (and have no training years).
+        def filter_by_requirements(users)
+          today = Date.current
+          met = User.where(birth_date: ..(today << (User::SELLER_MIN_AGE * 12)))
+                    .where(training_started_on: ..(today.beginning_of_month << (User::SELLER_MIN_TRAINING_YEARS * 12)))
+          users = users.where(id: met.select(:id)) if params[:age_check] == "met"
+          users = users.where.not(id: met.select(:id)) if params[:age_check] == "not_met"
+          users = users.where.not(identity_verified_demo_at: nil) if params[:identity] == "verified"
+          users = users.where(identity_verified_demo_at: nil) if params[:identity] == "unverified"
+          month = today.beginning_of_month
+          if (min = years_param(:training_years_min))
+            users = users.where(training_started_on: ..(month << (min * 12)))
+          end
+          if (max = years_param(:training_years_max))
+            users = users.where("users.training_started_on > ?", month << ((max + 1) * 12))
+          end
+          users
+        end
+
+        def years_param(key)
+          raw = params[key].to_s.strip
+          raw.to_i if raw.match?(/\A\d{1,2}\z/)
+        end
+
+        def csv_suspended_ids
+          @csv_suspended_ids ||= AccountSuspension.in_effect.pluck(:user_id).to_set
+        end
+
         def parse_date(value)
           Date.iso8601(value.to_s) if value.present?
         rescue Date::Error
@@ -121,10 +179,16 @@ module Api
               total: user.programs.count,
               published: user.programs.published.count,
               suspended: user.programs.suspended.count,
+              admin_hidden: user.programs.admin_hidden.count,
               admin_suspended: user.programs.admin_suspended.count,
+              admin_ended: user.programs.admin_ended.count,
               draft: user.programs.draft.count
             },
             reports: reports_summary(user),
+            # 4-3: which items the user changed and when (never the values)
+            change_history: user.change_events.limit(100).map do |e|
+              { fields: e.fields, labels: e.field_labels, changed_at: e.created_at.iso8601 }
+            end,
             active_suspension: active && suspension_json(active),
             suspensions: user.account_suspensions.includes(:suspended_by, :lifted_by).map { |s| suspension_json(s) }
           )

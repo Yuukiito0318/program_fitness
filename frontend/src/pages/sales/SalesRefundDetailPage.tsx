@@ -5,9 +5,11 @@ import { api, ApiError, type FieldErrors } from '../../lib/api'
 import { formatDateTime, formatPrice } from '../../types/program'
 import { decisionText, REFUND_STATUS_BADGE, REFUND_TEXT_MAX_LENGTH, remainingText, type SellerRefundRequest } from '../../types/refund'
 import '../purchases/refund.css'
+import { useConfirm } from '../../components/confirm'
 
 // 販売者：返金申請の詳細と、運営への意見・対応申請（返金申請の時刻から120時間以内。期限ちょうどまで送信可）
 export function SalesRefundDetailPage() {
+  const confirm = useConfirm()
   const { id = '' } = useParams()
   const [req, setReq] = useState<SellerRefundRequest | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -32,7 +34,7 @@ export function SalesRefundDetailPage() {
       setFieldErrors({ seller_opinion: ['販売者の意見・対応内容を入力してください'] })
       return
     }
-    if (!window.confirm('運営へ送信しますか？送信後は変更できません。')) return
+    if (!(await confirm({ message: '運営へ送信しますか？送信後は変更できません。', confirmLabel: '送信する' }))) return
     setSending(true)
     try {
       const data = await api.post<{ message: string; refund_request: SellerRefundRequest }>(

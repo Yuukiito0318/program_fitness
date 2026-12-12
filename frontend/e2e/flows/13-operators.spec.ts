@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { acceptDialogs, ADMIN_PASSWORD, adminLogin, ADMINS, invitationToken } from '../helpers'
+import { confirmDialog, openLoginPage, ADMIN_PASSWORD, adminLogin, ADMINS, invitationToken } from '../helpers'
 
 // 運営者・権限の管理（A1-A7）：招待 → パスワード設定 → 新しい運営者でログイン → 権限どおりのメニュー →
 // 権限の変更 → 無効化（ログイン中の画面も使えなくなる）
@@ -9,7 +9,6 @@ const NEW_OPERATOR = { name: 'E2E新しい運営者', email: 'new-operator@e2e.t
 test('an invited operator sets a password, logs in with the granted menus, then is changed and disabled', async ({ browser }) => {
   // Operator manager
   const managerPage = await browser.newPage()
-  acceptDialogs(managerPage)
   await adminLogin(managerPage, ADMINS.full)
   const nav = managerPage.getByRole('navigation', { name: '運営メニュー' })
   await nav.getByRole('link', { name: '運営者管理' }).click()
@@ -24,7 +23,7 @@ test('an invited operator sets a password, logs in with the granted menus, then 
 
   // The invitee: cannot log in yet; sets a password from the link (taken from the E2E database, not an email)
   const invitee = await browser.newPage()
-  await invitee.goto('/admin/login')
+  await openLoginPage(invitee, '/admin/login')
   await invitee.getByLabel('メールアドレス').fill(NEW_OPERATOR.email)
   await invitee.getByLabel('パスワード').fill(NEW_OPERATOR.password)
   await invitee.getByRole('button', { name: 'ログイン', exact: true }).click()
@@ -47,7 +46,7 @@ test('an invited operator sets a password, logs in with the granted menus, then 
   await expect(invitee.getByText('このリンクは無効か、有効期限が切れています。', { exact: false })).toBeVisible()
 
   // Log in: menus follow the permissions (news yes, refunds / operators no)
-  await invitee.goto('/admin/login')
+  await openLoginPage(invitee, '/admin/login')
   await invitee.getByLabel('メールアドレス').fill(NEW_OPERATOR.email)
   await invitee.getByLabel('パスワード').fill(NEW_OPERATOR.password)
   await invitee.getByRole('button', { name: 'ログイン', exact: true }).click()
@@ -72,6 +71,7 @@ test('an invited operator sets a password, logs in with the granted menus, then 
   await expect(disableForm.getByRole('button', { name: '無効にする' })).toBeDisabled()
   await disableForm.getByLabel('無効にする理由（必須）').fill('E2E：担当の変更')
   await disableForm.getByRole('button', { name: '無効にする' }).click()
+  await confirmDialog(managerPage, '無効にする')
   await expect(managerPage.getByText('無効にしました。', { exact: false })).toBeVisible()
   await expect(managerPage.locator('.badge', { hasText: '無効' })).toBeVisible()
   await invitee.reload()

@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Alert, Field, SelectField } from '../../components/Form'
-import { api, ApiError } from '../../lib/api'
+import { useLatestQuery } from '../../lib/useLatestQuery'
 import { formatPrice } from '../../types/program'
 import { REFUND_STATUS_BADGE, REFUND_STATUS_LABELS } from '../../types/refund'
+import { CsvExportButton } from '../components/CsvExportButton'
 import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
@@ -12,7 +13,6 @@ import { ORDER_VIEWING_LABELS, type AdminOrderListResponse } from '../types'
 const KEYS = ['order_number', 'program', 'program_id', 'buyer', 'seller', 'buyer_id', 'seller_id', 'purchased_from', 'purchased_to', 'payment_method', 'refund'] as const
 type Filters = Record<(typeof KEYS)[number], string>
 const readFilters = (p: URLSearchParams) => Object.fromEntries(KEYS.map((k) => [k, p.get(k) ?? ''])) as Filters
-type Result = { key: string; data?: AdminOrderListResponse; error?: string }
 
 // 購入・販売履歴（デモ注文）一覧。閲覧専用：注文の変更・取消・返金の操作はありません。
 export function AdminOrderListPage() {
@@ -20,15 +20,7 @@ export function AdminOrderListPage() {
   const [params, setParams] = useSearchParams()
   const key = params.toString()
   const [form, setForm] = useState<Filters>(() => readFilters(params))
-  const [result, setResult] = useState<Result | null>(null)
-  const loading = result?.key !== key
-
-  useEffect(() => {
-    api
-      .get<AdminOrderListResponse>(`/api/admin/orders${key ? `?${key}` : ''}`)
-      .then((data) => setResult({ key, data }))
-      .catch((e: unknown) => setResult({ key, error: e instanceof ApiError ? e.message : '読み込みに失敗しました。' }))
-  }, [key])
+  const { result, loading } = useLatestQuery<AdminOrderListResponse>(`/api/admin/orders${key ? `?${key}` : ''}`)
 
   const apply = (filters: Filters, page = 1) => {
     const next = new URLSearchParams()
@@ -124,6 +116,7 @@ export function AdminOrderListPage() {
       </form>
 
       <Alert kind="error">{result?.error}</Alert>
+      <CsvExportButton path="/api/admin/orders" query={key} name="orders" />
       <div className="result-head">
         <span>{loading ? '読み込み中…' : data ? `${data.total}件` : ''}</span>
         <span className="muted">購入完了日時の新しい順</span>

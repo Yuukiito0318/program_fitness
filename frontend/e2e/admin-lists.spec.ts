@@ -8,6 +8,7 @@ const LISTS = [
   { path: '/admin/users', name: 'users', firstLabel: 'ID' },
   { path: '/admin/programs', name: 'programs', firstLabel: '状態' },
   { path: '/admin/orders', name: 'orders', firstLabel: '注文番号' },
+  { path: '/admin/sales', name: 'sales', firstLabel: '注文番号' },
   { path: '/admin/reviews', name: 'reviews', firstLabel: '状態' },
   { path: '/admin/reports', name: 'reports', firstLabel: '対応状況' },
   { path: '/admin/inquiries', name: 'inquiries', firstLabel: '状況' },

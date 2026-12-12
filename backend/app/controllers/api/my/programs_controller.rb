@@ -47,8 +47,8 @@ module Api
         def require_editable
           return if @program.content_editable?
 
-          message = if @program.admin_suspended?
-            Program::ADMIN_SUSPENDED_MESSAGE
+          message = if @program.admin_locked?
+            @program.admin_locked_message
           elsif @program.has_buyers?
             "購入者がいるプログラムは、内容を変更・削除できません。"
           else
@@ -59,9 +59,10 @@ module Api
 
         def program_params
           params.expect(program: [
-            :title, :description, :target_audience, :equipment, :category,
+            :title, :description, :target_audience, :equipment, :genre, :category,
             :duration_value, :duration_unit, :split_method, :price,
-            days: [ [ :name, :note, exercises: [ [ :name, :sets, :reps, :weight, :rest, :note ] ] ] ]
+            days: [ [ :name, :note, :meal_note,
+                      exercises: [ [ :name, :sets, :reps, :weight, :rest, :note, :duration_minutes, :distance_km ] ] ] ]
           ])
         end
 
@@ -101,15 +102,17 @@ module Api
           days.each_with_index do |day_params, i|
             exercises = Array(day_params[:exercises]).first(ProgramDay::MAX_EXERCISES + 1)
                                                      .each_with_index.reject { |ex, _| blank_exercise?(ex) }
-            next if exercises.empty? && blank_values?(day_params[:name], day_params[:note])
+            next if exercises.empty? && blank_values?(day_params[:name], day_params[:note], day_params[:meal_note])
 
             position += 1
-            day = program.days.build(position: position, name: day_params[:name].to_s, note: day_params[:note])
+            day = program.days.build(position: position, name: day_params[:name].to_s, note: day_params[:note],
+                                     meal_note: day_params[:meal_note])
             @request_index[day] = i
             exercises.each_with_index do |(ex, j), k|
               exercise = day.exercises.build(
                 position: k + 1, name: ex[:name].to_s, sets: ex[:sets], reps: ex[:reps],
-                weight: ex[:weight], rest: ex[:rest], note: ex[:note]
+                weight: ex[:weight], rest: ex[:rest], note: ex[:note],
+                duration_minutes: ex[:duration_minutes], distance_km: ex[:distance_km]
               )
               @request_index[exercise] = j
             end
@@ -117,7 +120,7 @@ module Api
         end
 
         def blank_exercise?(ex)
-          blank_values?(*ex.values_at(:name, :sets, :reps, :weight, :rest, :note))
+          blank_values?(*ex.values_at(:name, :sets, :reps, :weight, :rest, :note, :duration_minutes, :distance_km))
         end
 
         def blank_values?(*values)
@@ -159,6 +162,8 @@ module Api
             id: program.id,
             status: program.status,
             title: program.title,
+            genre: program.genre,
+            genre_label: program.genre_label,
             category: program.category,
             duration_value: program.duration_value,
             duration_unit: program.duration_unit,
@@ -176,8 +181,8 @@ module Api
         def sale_state_json(program)
           buyers = program.buyers_count
           suspension = program.current_admin_suspension
-          blocked_reason = if program.admin_suspended?
-            Program::ADMIN_SUSPENDED_MESSAGE
+          blocked_reason = if program.admin_locked?
+            program.admin_locked_message
           elsif !program.draft? && buyers.positive?
             "購入者がいるため、下書きに戻せません。"
           end
@@ -190,7 +195,12 @@ module Api
             can_resume: program.suspended?,
             can_return_to_draft: (program.published? || program.suspended?) && buyers.zero?,
             return_to_draft_blocked_reason: blocked_reason,
-            admin_suspension: suspension && { reason: suspension.reason, suspended_at: suspension.created_at.iso8601 }
+            # 4-4: which of the operator's three restrictions, and what it means for buyers
+            admin_suspension: suspension && {
+              reason: suspension.reason, suspended_at: suspension.created_at.iso8601, kind: program.admin_restriction_kind,
+              label: program.admin_restriction[:label], buyers_can_view: program.admin_restriction[:buyers_can_view],
+              releasable: program.admin_restriction[:releasable]
+            }
           }
         end
 
@@ -199,12 +209,15 @@ module Api
             description: program.description,
             target_audience: program.target_audience,
             equipment: program.equipment,
+            wellness_notice: program.wellness? ? Program::WELLNESS_NOTICE : nil,
             days: program.days.map do |day|
               {
                 name: day.name,
                 note: day.note,
+                meal_note: day.meal_note,
                 exercises: day.exercises.map do |ex|
-                  ex.slice(:name, :sets, :reps, :weight, :rest, :note)
+                  ex.slice(:name, :sets, :reps, :weight, :rest, :note, :duration_minutes)
+                    .merge("distance_km" => ex.distance_km&.to_f)
                 end
               }
             end,

@@ -1,4 +1,4 @@
-# 運営からのお知らせ（利用者, N4-N8）. Published announcements only (drafts are 404). The read / hidden state is the
+# 運営からのお知らせ（利用者, N4-N8）. Published announcements for this user within their period only (4-5; others are 404). The read / hidden state is the
 # user's own (AnnouncementReceipt) and never affects other users.
 #
 # GET    /api/my/announcements/:id       本文を全部表示（開いたら既読）
@@ -34,7 +34,7 @@ module Api
 
       private
         def set_announcement
-          @announcement = Announcement.visible_to_users.find_by(id: params[:id])
+          @announcement = Announcement.visible_to(current_user).find_by(id: params[:id])
           render json: { error: "お知らせが見つかりません。" }, status: :not_found unless @announcement
         end
     end

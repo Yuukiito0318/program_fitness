@@ -1,90 +1,166 @@
-/* Admin (operator) screens. Primarily for PC; still usable on phones. */
+/* Admin (operator) screens. Primarily for PC; still usable on phones.
+   Above 900px: a header with the brand, and a fixed side menu on the left (C3). At 900px and below: the same
+   menu opens from the header's hamburger button (≡). The breakpoint is the same as the user screens. */
 .admin {
   min-height: 100svh;
 }
 
 .admin-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 24px;
-  padding: 10px 20px;
-  background: #1f2a37;
-  color: #fff;
+  justify-content: space-between;
+  gap: var(--space-3);
+  height: var(--height-admin-header);
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-deep);
+  color: var(--color-text);
 }
 
 .admin-brand {
-  color: #fff;
+  color: var(--color-text);
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .admin-brand span,
 .admin-tag {
   margin-left: 6px;
   padding: 1px 8px;
-  border-radius: 4px;
-  background: #e0a400;
-  color: #1f2a37;
+  border-radius: var(--radius-xs);
+  background: var(--color-primary);
+  color: var(--color-on-fill);
   font-size: 0.8125rem;
 }
 
-/* Each item stays on one line; when the items do not fit in one row (e.g. with 運営者管理・操作履歴), the menu wraps
-   to a second row instead of breaking labels into two lines. */
+.admin-menu-toggle {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+}
+
+/* ---- Menu (shared by the side menu and the hamburger menu) ---- */
 .admin-nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+}
+
+.admin-nav-group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Group heading (概要, ユーザー・商品…): small and quiet, above its links */
+.admin-nav-heading {
+  padding: 0 var(--space-3) var(--space-1);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 .admin-nav a {
-  color: #cfd8e3;
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
   text-decoration: none;
   white-space: nowrap;
 }
 
-.admin-account {
-  white-space: nowrap;
+.admin-nav a:hover {
+  background: rgb(255 255 255 / 5%);
+  color: var(--color-text);
 }
 
+/* Current screen: tinted background, red bar on the left and bold text */
 .admin-nav a.active {
-  color: #fff;
-  font-weight: 600;
+  background: var(--color-primary-tint);
+  color: var(--color-text);
+  font-weight: 700;
 }
 
+.admin-nav a.active::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--color-primary);
+}
+
+/* Operator name, パスワードの変更, ログアウト: at the foot of the menu */
 .admin-account {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
   align-items: center;
-  font-size: 0.875rem;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-sm);
 }
 
-.admin-account .link-button {
-  color: #cfd8e3;
+.admin-account-name {
+  flex-basis: 100%;
+  color: var(--color-text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
-/* Hamburger menu at 900px and below (the toggle's base style is .menu-toggle in App.css). On wide screens
-   .admin-menu is display:contents, so the nav and the account area lay out in the header exactly as before. */
-.admin-header {
-  position: relative;
+.admin-account .link-button,
+.admin-account-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  color: var(--color-text-muted);
 }
 
-.admin-menu {
-  display: contents;
-}
-
-.admin-menu-toggle {
-  border-color: rgba(255, 255, 255, 0.35);
-  color: #fff;
-}
-
-@media (max-width: 900px) {
-  .admin-header {
-    flex-wrap: nowrap;
-    justify-content: space-between;
+/* ---- Above 900px: fixed side menu on the left; only the list scrolls when the screen is short ---- */
+@media (min-width: 901px) {
+  .admin-menu {
+    position: fixed;
+    top: var(--height-admin-header);
+    bottom: 0;
+    left: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    width: var(--width-admin-sidebar);
+    border-right: 1px solid var(--color-border);
+    background: var(--color-bg-deep);
   }
 
+  .admin-nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: var(--space-4) var(--space-3);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .admin-account {
+    flex: 0 0 auto;
+    padding: var(--space-2) var(--space-6) var(--space-3);
+  }
+
+  .admin-page {
+    margin-left: var(--width-admin-sidebar);
+  }
+}
+
+/* ---- 900px and below: hamburger menu (the toggle's base style is .menu-toggle in App.css) ---- */
+@media (max-width: 900px) {
   .admin-menu {
     display: none;
   }
@@ -97,41 +173,40 @@
     z-index: 20;
     display: flex;
     flex-direction: column;
-    padding: 4px 20px 8px;
-    background: #1f2a37;
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.25);
-  }
-
-  .admin-menu.is-open .admin-nav {
-    flex-direction: column;
-    gap: 0;
+    max-height: calc(100svh - var(--height-admin-header));
+    overflow-y: auto; /* many items on a short screen: the open menu scrolls by itself */
+    padding: var(--space-3) var(--space-4) var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-bg-deep);
+    box-shadow: var(--shadow-menu);
   }
 
   .admin-menu.is-open .admin-nav a {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 1rem;
   }
 
   .admin-menu.is-open .admin-account {
-    justify-content: space-between;
-    min-height: 44px;
-    padding-top: 4px;
-    color: #cfd8e3;
-    overflow-wrap: anywhere;
-  }
-
-  .admin-menu.is-open .admin-account .link-button {
-    min-height: 44px;
-    padding: 0 4px;
+    margin-top: var(--space-3);
+    padding: var(--space-2) var(--space-3) 0;
+    color: var(--color-text-muted);
   }
 }
 
 .admin-page {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 24px 16px 48px;
+  max-width: var(--width-wide);
+  padding: var(--space-6) var(--space-4) var(--space-13);
+}
+
+@media (max-width: 900px) {
+  .admin-page {
+    margin: 0 auto;
+  }
+}
+
+@media (min-width: 901px) {
+  .admin-page {
+    padding: var(--space-8) var(--space-8) var(--space-16);
+  }
 }
 
 .admin-login {
@@ -152,6 +227,13 @@
   gap: 4px;
   color: var(--text);
   text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+a.stat:hover {
+  border-color: rgb(242 107 113 / 55%);
+  box-shadow: var(--shadow-6);
+  color: var(--text);
 }
 
 .stat-label {
@@ -162,10 +244,12 @@
 .stat-value {
   font-size: 2rem;
   font-weight: 700;
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-value.warn {
-  color: var(--ng);
+  color: var(--color-primary-text);
 }
 
 .admin-filters {
@@ -209,7 +293,7 @@
 .table-wrap {
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
 }
 
@@ -221,6 +305,8 @@
   width: 100%;
   border-collapse: collapse;
   font-size: 0.875rem;
+  line-height: 1.5; /* tables: denser than body text so rows and numbers are easy to scan */
+  font-variant-numeric: tabular-nums;
 }
 
 .admin-table th,
@@ -232,9 +318,13 @@
 }
 
 .admin-table th {
-  background: var(--bg);
+  background: var(--color-surface-raised);
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.admin-table tbody tr:hover td {
+  background: rgb(255 255 255 / 3%);
 }
 
 .admin-table td.break,
@@ -271,7 +361,7 @@
     margin-bottom: 12px;
     padding: 6px 40px 6px 14px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius-sm);
     background: var(--surface);
   }
 
@@ -290,6 +380,11 @@
     font-size: 1.5rem;
     line-height: 1;
     pointer-events: none; /* clicks go through to the card's link */
+  }
+
+  /* A row without a link (決済・売上・支払いの支払い対象など) has no detail page */
+  .admin-table tr.admin-row:not(:has(a))::after {
+    content: none;
   }
 
   /* The label floats in the left margin of the cell, so cells with several elements (name + email) stay together.
@@ -327,11 +422,11 @@
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: 12px;
+    border-radius: var(--radius-sm);
   }
 
   .admin-table tr.admin-row a:focus-visible::after {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--color-focus);
     outline-offset: 2px;
   }
 
@@ -366,10 +461,7 @@
   border-color: var(--ng);
 }
 
-.button.danger-solid {
-  background: var(--ng);
-  border-color: var(--ng);
-}
+/* .button.danger-solid: shared with the user screens (App.css) */
 
 /* Short explanation list in a form (e.g. what the operator's withdrawal does) */
 .hint-list {
@@ -463,9 +555,26 @@
   cursor: pointer;
 }
 
+/* 説明つきの選択肢（4-4 非公開・販売停止・公開終了） */
+.radio-line-top {
+  align-items: flex-start;
+  padding: 6px 0;
+}
+
+.radio-line-top input {
+  margin-top: 4px;
+}
+
+.radio-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
 .card.internal {
   border-style: dashed;
-  background: rgba(224, 164, 0, 0.06);
+  border-color: rgb(242 193 78 / 55%);
+  background: linear-gradient(var(--color-warning-bg), var(--color-warning-bg)) top / 100% 4px no-repeat, var(--color-surface);
 }
 
 .news-admin-filters {
@@ -475,8 +584,8 @@
 .preview-frame {
   max-width: 680px;
   padding: 12px;
-  border: 2px dashed var(--border);
-  border-radius: 12px;
+  border: 2px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
 }
 
 .preview-frame .news-article {
@@ -548,8 +657,9 @@
 .audit-metadata {
   margin: 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--bg);
+  font-family: var(--font-mono);
   font-size: 0.8125rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -565,15 +675,150 @@
 }
 
 .admin-account-link {
-  color: #cfd8e3;
+  color: var(--color-text-muted);
   text-decoration: none;
 }
 
+.admin-account-link:hover {
+  color: var(--color-text);
+}
+
 .admin-account-link.active {
-  color: #fff;
+  color: var(--color-text);
   font-weight: 600;
 }
 
 .admin-narrow-form {
   max-width: 560px;
+}
+/* ---------- 決済・売上・支払い: the two screens ---------- */
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.admin-tabs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.admin-tabs a.active {
+  border-color: var(--color-primary-text);
+  background: var(--color-primary-tint);
+  font-weight: var(--weight-bold);
+}
+
+.sales-note {
+  margin-bottom: var(--space-3);
+}
+
+.sales-heading {
+  margin-top: var(--space-4);
+}
+
+/* A button inside a table row or card: at least the minimum tap height */
+.admin-table td .button.small {
+  min-height: var(--tap-min);
+  margin-top: 0;
+}
+
+/* ---------- 4-1 CSV出力 ---------- */
+.csv-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0;
+}
+
+.csv-export .button.small {
+  min-height: var(--tap-min);
+  margin: 0;
+}
+
+.csv-export .hint {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+
+.csv-export .alert {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* ---------- 4-2 ダッシュボードの期間の集計（表。375px では枠の中で横にスクロール） ---------- */
+.dashboard-heading {
+  margin-top: var(--space-5);
+}
+
+.dashboard-filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+}
+
+.dashboard-section {
+  margin-top: var(--space-4);
+}
+
+/* 4-2 集計表の枠：どの幅でも枠の中だけで横にスクロールする（900px以下でカードになる .table-wrap とは別） */
+.stats-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.stats-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stats-table th,
+.stats-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  text-align: right;
+}
+
+.stats-table thead th {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.stats-table th[scope='row'] {
+  text-align: left;
+}
+
+.stats-table tfoot th,
+.stats-table tfoot td {
+  font-weight: var(--weight-bold);
+}
+
+@media (max-width: 900px) {
+  .dashboard-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 4-5 お知らせの配信期間（開始・終了）：PCは2列、狭い画面は1列 */
+.announcement-period {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 var(--space-3);
+}
+
+@media (max-width: 600px) {
+  .announcement-period {
+    grid-template-columns: 1fr;
+  }
 }

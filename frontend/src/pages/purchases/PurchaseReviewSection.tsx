@@ -5,10 +5,12 @@ import { StarDisplay, StarInput } from '../../components/Stars'
 import { api, ApiError, type FieldErrors } from '../../lib/api'
 import { formatDateTime } from '../../types/program'
 import { formatMonthDay, REVIEW_BODY_MAX, type ReviewState } from '../../types/review'
+import { useConfirm } from '../../components/confirm'
 
 // レビュー（購入者）: post / edit / delete own review for one demo order. All conditions are checked by the server;
 // this component only shows the reason (e.g. "11月11日から投稿できます").
 export function PurchaseReviewSection({ purchaseId }: { purchaseId: number }) {
+  const confirm = useConfirm()
   const [state, setState] = useState<ReviewState | null>(null)
   const [loadError, setLoadError] = useState('')
   const [editing, setEditing] = useState(false)
@@ -85,7 +87,7 @@ export function PurchaseReviewSection({ purchaseId }: { purchaseId: number }) {
   }
 
   const handleDelete = async () => {
-    if (!window.confirm('レビューを削除しますか？\n削除したあと、同じ注文で新しく投稿し直すことはできます。')) return
+    if (!(await confirm({ message: 'レビューを削除しますか？\n削除したあと、同じ注文で新しく投稿し直すことはできます。', confirmLabel: '削除する', danger: true }))) return
     setSending(true)
     try {
       const data = await api.delete<{ message: string; review_state: ReviewState }>(path)

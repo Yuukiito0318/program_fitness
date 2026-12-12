@@ -3,9 +3,17 @@ import { useSearchParams } from 'react-router'
 import { Alert, Field, SelectField } from '../../components/Form'
 import { PublicProgramCard } from '../../components/PublicProgramCard'
 import { api, ApiError, type FieldErrors } from '../../lib/api'
-import { CATEGORY_LABELS, DURATION_UNITS, type DurationUnit, type ProgramSearchResponse } from '../../types/program'
+import {
+  CATEGORIES_BY_GENRE,
+  categoryOptions,
+  DURATION_UNITS,
+  genreOptions,
+  type DurationUnit,
+  type ProgramGenre,
+  type ProgramSearchResponse,
+} from '../../types/program'
 
-const FILTER_KEYS = ['q', 'category', 'duration_unit', 'duration_min', 'duration_max', 'price_min', 'price_max'] as const
+const FILTER_KEYS = ['q', 'genre', 'category', 'split_method', 'duration_unit', 'duration_min', 'duration_max', 'price_min', 'price_max'] as const
 type FilterKey = (typeof FILTER_KEYS)[number]
 type Filters = Record<FilterKey, string>
 
@@ -25,20 +33,29 @@ export function ProgramSearchPage() {
   const loading = result?.key !== queryKey
 
   useEffect(() => {
+    let stale = false // a newer request has started: ignore this answer, even if it arrives later
     api
       .get<ProgramSearchResponse>(`/api/programs${queryKey ? `?${queryKey}` : ''}`)
-      .then((data) => setResult({ key: queryKey, kind: 'ok', data }))
+      .then((data) => !stale && setResult({ key: queryKey, kind: 'ok', data }))
       .catch((e: unknown) =>
-        setResult({
+        !stale && setResult({
           key: queryKey,
           kind: 'error',
           message: e instanceof ApiError ? e.message : '検索に失敗しました。',
           fieldErrors: e instanceof ApiError ? e.fieldErrors : {},
         }),
       )
+    return () => {
+      stale = true
+    }
   }, [queryKey])
 
   const set = (key: FilterKey, value: string) => setForm({ ...form, [key]: value })
+  // D2: the category choices follow the genre; a category of another genre is cleared
+  const changeGenre = (genre: string) => {
+    const keep = !genre || form.category in CATEGORIES_BY_GENRE[genre as ProgramGenre]
+    setForm({ ...form, genre, category: keep ? form.category : '' })
+  }
 
   const applyFilters = (filters: Filters, page = 1) => {
     const next = new URLSearchParams()
@@ -87,12 +104,31 @@ export function ProgramSearchPage() {
           hint="タイトル・内容・対象者・分割法・器具・種目名から探します（スペース区切りで絞り込み）"
         />
         <SelectField
-          label="区分"
+          label="ジャンル"
+          name="genre"
+          value={form.genre}
+          onChange={(e) => changeGenre(e.target.value)}
+          placeholder="すべて"
+          options={genreOptions()}
+        />
+        <SelectField
+          label="目的（区分）"
           name="category"
           value={form.category}
           onChange={(e) => set('category', e.target.value)}
           placeholder="すべて"
-          options={Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label }))}
+          options={categoryOptions(form.genre as ProgramGenre | '')}
+          hint={form.genre ? undefined : 'ジャンルを選ぶと、そのジャンルの区分だけになります'}
+        />
+        <Field
+          label="分割法"
+          name="split_method"
+          type="search"
+          maxLength={100}
+          placeholder="例：上下分割"
+          value={form.split_method}
+          onChange={(e) => set('split_method', e.target.value)}
+          hint="入力した文字を含む分割法のプログラムを探します"
         />
 
         <fieldset className="fieldset">

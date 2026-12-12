@@ -6,6 +6,7 @@ import { formatPrice } from '../../types/program'
 import { REFUND_STATUS_BADGE, REFUND_TEXT_MAX_LENGTH } from '../../types/refund'
 import { formatDateTime } from '../format'
 import type { AdminRefundDetail } from '../types'
+import { useConfirm } from '../../components/confirm'
 
 type Loaded = { key: string; request?: AdminRefundDetail; error?: string }
 
@@ -178,6 +179,7 @@ export function AdminRefundDetailPage() {
 }
 
 function DecisionForm({ request: r, onDone }: { request: AdminRefundDetail; onDone: (message: string) => void }) {
+  const confirm = useConfirm()
   const [decision, setDecision] = useState<'approved' | 'rejected' | ''>('')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -210,7 +212,7 @@ function DecisionForm({ request: r, onDone }: { request: AdminRefundDetail; onDo
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0) return
     const label = decision === 'approved' ? '承認（返金完了・デモ）' : '却下（購入者の閲覧を回復）'
-    if (!window.confirm(`「${label}」で確定しますか？確定後は変更できません。`)) return
+    if (!(await confirm({ message: `「${label}」で確定しますか？確定後は変更できません。`, confirmLabel: '確定する' }))) return
     setSending(true)
     try {
       const data = await api.post<{ message: string }>(`/api/admin/refund_requests/${r.id}/decision`, { decision, decision_reason: reason })

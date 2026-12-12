@@ -15,6 +15,7 @@ module Api
 
       before_action :require_refund_view_access!
       before_action :require_refund_decision_access!, only: :create
+      before_action :require_csv_export_access!, only: :export
       before_action :set_request, only: :show
 
       def index
@@ -29,6 +30,32 @@ module Api
           refund_requests: records.map { |r| summary_json(r, now) },
           total: total, page: page, per_page: PER_PAGE, total_pages: (total.to_f / PER_PAGE).ceil
         }
+      end
+
+      # GET /api/admin/refund_requests/export  CSV出力（4-1。返金申請を閲覧できる運営者だけ）
+      def export
+        now = Time.current
+        scope = filtered_requests.includes(:buyer, :seller, :demo_program_access).order(requested_at: :desc, id: :desc)
+        send_admin_csv(list: "refund_requests", scope: scope, columns: [
+          { header: "返金申請ID", value: ->(r) { r.id } },
+          { header: "状態", value: ->(r) { r.current_status_label(now) } },
+          { header: "72時間経過後の例外申請", value: ->(r) { csv_yes(r.exception?) } },
+          { header: "注文番号", value: ->(r) { r.demo_program_access.order_number } },
+          { header: "プログラム名（購入時点）", value: ->(r) { r.demo_program_access.title } },
+          { header: "販売価格（円）", value: ->(r) { r.demo_program_access.price } },
+          { header: "購入者ID", value: ->(r) { r.buyer&.id } },
+          { header: "購入者", value: ->(r) { csv_user_name(r.buyer) } },
+          { header: "購入者のメールアドレス", value: ->(r) { csv_user_email(r.buyer) }, personal: true },
+          { header: "販売者ID", value: ->(r) { r.seller&.id } },
+          { header: "販売者", value: ->(r) { csv_user_name(r.seller) } },
+          { header: "販売者のメールアドレス", value: ->(r) { csv_user_email(r.seller) }, personal: true },
+          { header: "購入完了日時", value: ->(r) { csv_time(r.demo_program_access.purchased_at) } },
+          { header: "申請日時", value: ->(r) { csv_time(r.requested_at) } },
+          { header: "販売者の対応期限", value: ->(r) { csv_time(r.seller_deadline_at) } },
+          { header: "販売者の意見の送信", value: ->(r) { csv_yes(r.seller_responded_at.present?) } },
+          { header: "判断", value: ->(r) { { "approved" => "承認", "rejected" => "却下" }[r.decision] } },
+          { header: "判断日時", value: ->(r) { csv_time(r.decided_at) } }
+        ])
       end
 
       def show

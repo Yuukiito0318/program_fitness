@@ -1,5 +1,6 @@
 # One user's notification list (N3, N4, N8): event notifications and published announcements, newest first, mixed and
-# paged in the database (UNION ALL). Announcements are dated by their publish time (editing does not move them).
+# paged in the database (UNION ALL). Announcements are dated by their publish time, or by their start time when that is
+# later (4-5; editing does not move them). Only announcements for this user within their period are included.
 #
 #   feed = NotificationFeed.new(user)
 #   feed.page(1)        # => [Notification | Announcement, ...] (20 per page)
@@ -46,7 +47,7 @@ class NotificationFeed
   end
 
   def visible_announcements
-    Announcement.visible_to_users
+    Announcement.visible_to(user)
   end
 
   private
@@ -55,10 +56,10 @@ class NotificationFeed
         SELECT 'notification' AS item_type, n.id, n.created_at AS sorted_at
           FROM notifications n WHERE n.user_id = ? AND n.deleted_at IS NULL
         UNION ALL
-        SELECT 'announcement' AS item_type, a.id, a.published_at AS sorted_at
+        SELECT 'announcement' AS item_type, a.id, GREATEST(a.published_at, COALESCE(a.starts_at, a.published_at)) AS sorted_at
           FROM announcements a
           LEFT JOIN announcement_receipts r ON r.announcement_id = a.id AND r.user_id = ?
-          WHERE a.status = 'published' AND a.published_at IS NOT NULL AND r.deleted_at IS NULL
+          WHERE a.id IN (#{visible_announcements.select(:id).to_sql}) AND r.deleted_at IS NULL
       SQL
     end
 

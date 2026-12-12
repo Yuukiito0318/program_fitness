@@ -40,6 +40,8 @@ module Api
             inquiry_management_access: admin.inquiry_management_access,
             refund_view_access: admin.can_view_refunds?,
             refund_decision_access: admin.refund_decision_access,
+            payout_management_access: admin.payout_management_access,
+            csv_export_access: admin.csv_export_access,
             operator_management_access: admin.operator_management_access }
         end
     end

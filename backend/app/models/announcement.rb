@@ -1,7 +1,10 @@
 # 運営からのお知らせ (N5-N8): written by operators and shown in every user's notification list once published.
 #
-# - draft → published (配信). Drafts are never shown to users. No unpublishing / deletion / scheduling / targeting
-#   (not decided; README).
+# - draft → published (配信). Drafts are never shown to users.
+# - 4-5 対象と期間: audience = all（全員）/ buyers（購入したことがある人＝デモ注文あり）/ sellers（販売を始めたことがある人）,
+#   starts_at（配信開始・予約）/ ends_at（配信終了）. Both are judged when the list is shown (Announcement.visible_to), so
+#   scheduled announcements appear by themselves at their start time without a job (no Solid Queue), and ended ones
+#   leave the list and the unread count. Both empty = shown from publishing on, as before.
 # - One row for everyone (never copied per user). Each user's read / hidden state is in AnnouncementReceipt, created
 #   only when the user opens or hides it.
 # - Published announcements can still be edited (N7): users see the latest text; content_updated_at is set when the
@@ -13,6 +16,10 @@ class Announcement < ApplicationRecord
   PER_PAGE = 20
   STATUS_LABELS = { "draft" => "下書き", "published" => "配信済み", "retracted" => "取り消し済み" }.freeze
   RETRACTION_REASON_MAX_LENGTH = 1000
+  AUDIENCE_LABELS = { "all" => "全員", "buyers" => "購入したことがある人", "sellers" => "販売を始めたことがある人" }.freeze
+  # The status operators see in the list (4-5): 下書き・予約中・配信中・終了・取り消し済み
+  DELIVERY_STATUS_LABELS = { "draft" => "下書き", "scheduled" => "予約中", "delivering" => "配信中", "ended" => "終了",
+                             "retracted" => "取り消し済み" }.freeze
 
   belongs_to :created_by, class_name: "AdminUser"
   belongs_to :updated_by, class_name: "AdminUser"
@@ -28,10 +35,33 @@ class Announcement < ApplicationRecord
 
   validates :title, presence: true, length: { maximum: TITLE_MAX_LENGTH }
   validates :body, presence: true, length: { maximum: BODY_MAX_LENGTH }
+  validates :audience, inclusion: { in: AUDIENCE_LABELS.keys }
+  validate :ends_after_start
 
   before_save :record_content_update_after_publish
 
-  scope :visible_to_users, -> { published.where.not(published_at: nil) }
+  # Published and within the period at `at` (any audience).
+  scope :visible_to_users, lambda { |at = Time.current|
+    published.where.not(published_at: nil)
+             .where("announcements.starts_at IS NULL OR announcements.starts_at <= ?", at)
+             .where("announcements.ends_at IS NULL OR announcements.ends_at > ?", at)
+  }
+
+  # What this user sees now (4-5): published, within the period, and the user is in the audience. Judged at display
+  # time from the user's current data (a user who buys later also sees a 購入したことがある人 announcement).
+  #   buyers  : the user has a demo order (refunded ones too)
+  #   sellers : one of the user's programs has started a sale (published_at, or a 'published' status event, so a program
+  #             returned to draft still counts). A deleted program no longer counts (assumption).
+  scope :visible_to, lambda { |user, at = Time.current|
+    uid = user.id.to_i
+    visible_to_users(at).where(<<~SQL.squish)
+      announcements.audience = 'all'
+      OR (announcements.audience = 'buyers' AND EXISTS (SELECT 1 FROM demo_program_accesses d WHERE d.user_id = #{uid}))
+      OR (announcements.audience = 'sellers' AND EXISTS (
+            SELECT 1 FROM programs p WHERE p.user_id = #{uid} AND (p.published_at IS NOT NULL OR EXISTS (
+              SELECT 1 FROM program_status_events e WHERE e.program_id = p.id AND e.to_status = 'published'))))
+    SQL
+  }
 
   class AlreadyPublished < StandardError; end
   class InvalidTransition < StandardError; end
@@ -69,7 +99,30 @@ class Announcement < ApplicationRecord
 
   def status_label = STATUS_LABELS[status]
 
+  def audience_label = AUDIENCE_LABELS[audience]
+
+  def delivery_status(at = Time.current)
+    return status unless published?
+    return "scheduled" if starts_at && starts_at > at
+    return "ended" if ends_at && ends_at <= at
+
+    "delivering"
+  end
+
+  def delivery_status_label(at = Time.current) = DELIVERY_STATUS_LABELS[delivery_status(at)]
+
+  # The time shown to users and used for the order of the list: the start time for a scheduled one, else publishing.
+  def delivered_at
+    [ published_at, starts_at ].compact.max
+  end
+
   private
+    def ends_after_start
+      return unless starts_at && ends_at && ends_at <= starts_at
+
+      errors.add(:ends_at, "は配信開始日時より後にしてください")
+    end
+
     def record_content_update_after_publish
       return unless published? && !status_changed? && (title_changed? || body_changed?)
 

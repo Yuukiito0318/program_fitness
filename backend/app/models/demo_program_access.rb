@@ -23,12 +23,18 @@ class DemoProgramAccess < ApplicationRecord
   # Provisional rule (docs 追補 4章): konbini only for programs priced 1,000 JPY or more. Must equal
   # DEMO_KONBINI_MIN_PRICE in frontend/src/demo/checkout/demoValidation.ts (checked by a test).
   KONBINI_MIN_PRICE = 1000
+  # 運営手数料（追補 4章・確定）: 販売価格の8%（1円未満切り捨て）、残りが販売者の売上分（決済手数料を差し引く前。決済手数料は未確定）。
+  PLATFORM_FEE_PERCENT = 8
+  # 販売者への支払いの状態（デモ）. "refunded": the refund was completed, so nothing is paid (the seller's share is 0).
+  PAYOUT_STATUS_LABELS = { "unpaid" => "未払い", "held" => "保留（返金審査中）", "refunded" => "返金完了（支払いなし）",
+                           "paid" => "支払済み（デモ）" }.freeze
 
   belongs_to :user
   belongs_to :program, optional: true # nil after the program is deleted; the snapshot remains
   belongs_to :seller, class_name: "User", optional: true # program owner at purchase time
   has_many :training_logs, dependent: :restrict_with_exception
   has_one :refund_request, dependent: :restrict_with_exception
+  has_one :payout_item, dependent: :restrict_with_exception
   has_many :reviews, dependent: :restrict_with_exception
 
   scope :active, -> { where(revoked_at: nil) }
@@ -42,6 +48,15 @@ class DemoProgramAccess < ApplicationRecord
   scope :usable, -> { enabled_environment? ? active.without_blocking_refund.without_admin_suspended_program : none }
   # Demo purchases shown in the purchase history. Always empty outside development/test.
   scope :listable, -> { enabled_environment? ? all : none }
+
+  # SQL form of #payout_status (the four do not overlap).
+  scope :payout_paid, -> { where(id: PayoutItem.select(:demo_program_access_id)) }
+  scope :payout_not_paid, -> { where.not(id: PayoutItem.select(:demo_program_access_id)) }
+  scope :payout_held, -> { payout_not_paid.where(id: RefundRequest.under_review.select(:demo_program_access_id)) }
+  scope :payout_refunded, -> { payout_not_paid.where(id: RefundRequest.refunded.select(:demo_program_access_id)) }
+  scope :payout_unpaid, -> {
+    payout_not_paid.where.not(id: RefundRequest.where.not(status: "rejected").select(:demo_program_access_id))
+  }
 
   validates :snapshot, :granted_at, :purchased_at, :order_number, presence: true
   validates :payment_method, inclusion: { in: PAYMENT_METHODS.keys }
@@ -70,6 +85,8 @@ class DemoProgramAccess < ApplicationRecord
     {
       "program_id" => program.id,
       "title" => program.title,
+      # Added 2026-12-12 (D1): snapshots taken earlier have no genre and are treated as 筋トレ (#genre).
+      "genre" => program.genre,
       "category" => program.category,
       # Added 2026-11-30 for the operator order view; accesses granted earlier do not have these keys.
       "duration_value" => program.duration_value,
@@ -79,9 +96,11 @@ class DemoProgramAccess < ApplicationRecord
         {
           "name" => day.name,
           "note" => day.note,
+          "meal_note" => day.meal_note, # D3 (absent in older snapshots)
           "exercises" => day.exercises.map.with_index(1) do |ex, j|
             { "key" => "d#{i}e#{j}", "name" => ex.name, "sets" => ex.sets, "reps" => ex.reps,
-              "weight" => ex.weight, "rest" => ex.rest, "note" => ex.note }
+              "weight" => ex.weight, "rest" => ex.rest, "note" => ex.note,
+              "duration_minutes" => ex.duration_minutes, "distance_km" => ex.distance_km&.to_f }
           end
         }
       end
@@ -95,7 +114,7 @@ class DemoProgramAccess < ApplicationRecord
   end
   alias_method :viewable?, :recordable?
 
-  # 運営停止 (M3): existing buyers cannot view while the operator suspension lasts (restored on release, M5).
+  # 販売停止（運営。以前の運営停止, M3, 4-4）: existing buyers cannot view. 非公開・公開終了 do not block viewing while the operator suspension lasts (restored on release, M5).
   def program_admin_suspended?
     program.present? && program.admin_suspended?
   end
@@ -106,6 +125,32 @@ class DemoProgramAccess < ApplicationRecord
 
   def revoke!
     update!(revoked_at: Time.current)
+  end
+
+  def refunded?
+    refund_request.present? && refund_request.refunded?
+  end
+
+  # 運営手数料。返金が完了した注文は0（全額返金のため。追補5章）。
+  def platform_fee
+    refunded? ? 0 : price.to_i * PLATFORM_FEE_PERCENT / 100
+  end
+
+  # 販売者の売上分（決済手数料を差し引く前）。返金が完了した注文は0（決定）。
+  def seller_share
+    refunded? ? 0 : price.to_i - platform_fee
+  end
+
+  def payout_status
+    return "paid" if payout_item
+    return "refunded" if refunded?
+    return "held" if refund_request&.under_review?
+
+    "unpaid"
+  end
+
+  def payout_status_label
+    PAYOUT_STATUS_LABELS[payout_status]
   end
 
   def refund_deadline_at
@@ -127,6 +172,15 @@ class DemoProgramAccess < ApplicationRecord
   def days
     Array(snapshot["days"])
   end
+
+  # The genre at purchase time. Snapshots taken before genres existed (no "genre" key) are 筋トレ (decided).
+  def genre
+    Program::GENRES.key?(snapshot["genre"]) ? snapshot["genre"] : Program::DEFAULT_GENRE
+  end
+
+  def genre_label = Program::GENRES[genre]
+
+  def wellness? = Program::WELLNESS_GENRES.include?(genre)
 
   def snapshot_exercise(key)
     @snapshot_exercises ||= days.flat_map { |d| Array(d["exercises"]) }.index_by { |e| e["key"] }

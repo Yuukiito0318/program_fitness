@@ -1,36 +1,135 @@
+/* Design tokens and base styles. The values are the same as docs/design-tokens.md (keep both in sync).
+   Reference: the Figma community file "Fitness & Gym Website Design (Fitmaker)" (colours, type scale, spacing,
+   radius, shadows, button and card shapes only; none of its logos, photos, texts or images are used). */
+
+/* Fonts (self-hosted via @fontsource; nothing is loaded from external servers).
+   Latin: Vazirmatn (the reference's font), latin subset only. Japanese: Noto Sans JP, split by unicode-range
+   into ~120 small files per weight, so the browser downloads only the pieces for the characters on the page.
+   Weights: Vazirmatn 400 / 500 / 700; Noto Sans JP 400 / 700 only (each Japanese weight adds ~120 @font-face rules). */
+@import '@fontsource/vazirmatn/latin-400.css';
+@import '@fontsource/vazirmatn/latin-500.css';
+@import '@fontsource/vazirmatn/latin-700.css';
+@import '@fontsource/noto-sans-jp/400.css';
+@import '@fontsource/noto-sans-jp/700.css';
+
 :root {
-  --text: #1a2433;
-  --muted: #5b6575;
-  --bg: #f6f8fb;
-  --surface: #ffffff;
-  --border: #dfe4ec;
-  --accent: #2f6fb3;
-  --ok: #1d7a46;
-  --ok-bg: #e3f4ea;
-  --ng: #b42318;
-  --ng-bg: #fde8e6;
+  /* ---- Colours (dark, one theme only) ---- */
+  --color-bg: #1e1e1e;
+  --color-bg-deep: #181818;
+  --color-surface: #262626;
+  --color-surface-raised: #2e2e2e;
+  --color-field: #1a1a1a;
+  --color-border: #3a3a3a;
+  --color-border-strong: #7a7a7a; /* form controls: 3:1 or more against the card */
+  --color-text: #f5f5f5;
+  --color-text-muted: #adadad;
 
-  font-family: system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', sans-serif;
-  line-height: 1.6;
-  color: var(--text);
-  background: var(--bg);
-  color-scheme: light dark;
+  --color-primary: #d90a14; /* fill with white text */
+  --color-primary-hover: #c30912;
+  --color-primary-active: #ae0810;
+  --color-primary-text: #f26b71; /* red text on dark backgrounds (#d90a14 itself is only 3.2:1) */
+  --color-primary-tint: rgb(217 10 20 / 14%);
+
+  --color-secondary: #b94615; /* fill with white text (#cd4e17 is only 4.47:1 with white) */
+  --color-secondary-hover: #a43e12;
+  --color-secondary-text: #e39a79; /* orange text and outlines, links in text */
+
+  --color-success: #7fd9a6;
+  --color-success-bg: #16301f;
+  --color-warning: #f2c14e;
+  --color-warning-bg: #33290f;
+  --color-danger: #ff8a8f;
+  --color-danger-bg: #3a1215;
+  /* Irreversible actions: a light pink fill with dark text — the reverse of the primary button (red fill, white text),
+     so the two are told apart, and 3:1 or more against every dark background (docs/design-tokens.md) */
+  --color-danger-solid: #ff8a8f;
+  --color-danger-solid-hover: #ffa3a7;
+  --color-on-danger-solid: #1e1e1e;
+  --color-placeholder: #8f8f8f; /* 5.4:1 on the field */
+  --color-on-warning: #1e1e1e;
+  --color-backdrop: rgb(0 0 0 / 70%); /* behind the confirmation dialog */
+  --color-focus: #ffffff;
+  --color-star: #f2c14e;
+  --color-on-fill: #ffffff;
+
+  /* ---- Type ---- */
+  --font-sans: 'Vazirmatn', 'Noto Sans JP', system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --text-display: 2.5rem;
+  --text-h1: 1.5rem;
+  --text-h2: 1.25rem;
+  --text-h3: 1rem;
+  --text-lg: 1.125rem;
+  --text-md: 1rem;
+  --text-sm: 0.875rem;
+  --text-xs: 0.8125rem;
+  --leading-body: 1.75;
+  --leading-heading: 1.4;
+  --leading-tight: 1.2;
+  --weight-regular: 400;
+  --weight-medium: 500; /* Latin only (Vazirmatn). Japanese text has no 500: do not use it for Japanese labels. */
+  --weight-bold: 700;
+
+  /* ---- Spacing (the reference's scale) ---- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-11: 44px;
+  --space-13: 52px;
+  --space-16: 64px;
+  --space-20: 80px;
+
+  /* ---- Radius ---- */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 28px;
+  --radius-pill: 80px;
+
+  /* ---- Shadows (E1-E6: red glow) ---- */
+  --shadow-1: 0 1px 1px rgb(217 10 20 / 4%);
+  --shadow-2: 0 1px 8px rgb(217 10 20 / 12%);
+  --shadow-3: 0 8px 16px rgb(217 10 20 / 16%);
+  --shadow-4: 0 1px 8px rgb(217 10 20 / 8%);
+  --shadow-5: 0 8px 12px rgb(217 10 20 / 12%);
+  --shadow-6: 0 16px 24px rgb(217 10 20 / 16%);
+  --shadow-menu: 0 12px 24px rgb(0 0 0 / 45%);
+
+  /* ---- Widths (breakpoints: 480px phone, 900px hamburger menu / admin cards; written in the media queries) ---- */
+  --width-page: 720px;
+  --width-wide: 1100px;
+  --tap-min: 44px;
+  --height-admin-header: 60px;
+  --width-admin-sidebar: 232px; /* admin side menu above 900px */
+
+  /* ---- Older names, kept as aliases so every screen's CSS reads the new values ---- */
+  --text: var(--color-text);
+  --muted: var(--color-text-muted);
+  --bg: var(--color-bg);
+  --surface: var(--color-surface);
+  --border: var(--color-border);
+  --accent: var(--color-primary);
+  --ok: var(--color-success);
+  --ok-bg: var(--color-success-bg);
+  --ng: var(--color-danger);
+  --ng-bg: var(--color-danger-bg);
+
+  font-family: var(--font-sans);
+  font-size: 100%;
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-body);
+  color: var(--color-text);
+  background: var(--color-bg);
+  color-scheme: dark;
   -webkit-text-size-adjust: 100%;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #e6eaf0;
-    --muted: #9aa4b2;
-    --bg: #12161c;
-    --surface: #1a1f27;
-    --border: #2c333e;
-    --accent: #4a8fd6;
-    --ok: #6fd39b;
-    --ok-bg: #173226;
-    --ng: #ff8a80;
-    --ng-bg: #3a1c1a;
-  }
+  text-size-adjust: 100%;
+  font-synthesis-weight: none;
 }
 
 *,
@@ -42,5 +141,66 @@
 body {
   margin: 0;
   min-height: 100svh;
-  background: var(--bg);
+  background: var(--color-bg);
+  font-size: var(--text-md);
+  overflow-wrap: break-word;
+}
+
+/* ---- Headings ---- */
+h1,
+h2,
+h3,
+h4 {
+  line-height: var(--leading-heading);
+  font-weight: var(--weight-bold);
+  color: var(--color-text);
+}
+
+h3 {
+  font-size: var(--text-h3);
+}
+
+/* ---- Links ---- */
+a {
+  color: var(--color-secondary-text);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--color-text);
+}
+
+/* ---- Keyboard focus: a white ring with a dark gap, visible on dark surfaces and on red buttons ---- */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: 1px;
+}
+
+::selection {
+  background: var(--color-primary);
+  color: var(--color-on-fill);
+}
+
+/* ---- Native controls follow the theme (checkboxes, radios, date pickers) ---- */
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--color-primary);
+}
+
+/* ---- Motion: transitions are short and stop entirely when the user asks for less motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,15 +1,26 @@
-# GET /api/admin/dashboard  ユーザー総数・停止中ユーザー数・対応待ち（問い合わせ・返金審査。権限のある運営者のみ）
-# (The spec's transactions / payments items are not implemented yet.)
+# GET /api/admin/dashboard  ダッシュボード（4-2）
+#   unit  day（日別） / month（月別）。from / to：日別は YYYY-MM-DD、月別は YYYY-MM（日本時間）。省略時は直近14日／6か月
+#
+# - current: ユーザー総数・停止中・直近7日の新規登録（今の状態）
+# - users / transactions / payments: the period table (DashboardStats). Transactions and payments are demo orders.
+# - 対応待ち（問い合わせ・通報・返金）: unchanged — inquiries and refunds only for operators with those permissions.
 module Api
   module Admin
     class DashboardsController < BaseController
       def show
+        stats, notice = DashboardStats.from_params(params)
         json = {
           users: {
             total: User.count,
             suspended: User.suspended.count,
             new_last_7_days: User.where(created_at: 7.days.ago..).count
-          }
+          },
+          period: { unit: stats.unit, from: stats.label(stats.from), to: stats.label(stats.to), notice: notice,
+                    max_days: DashboardStats::MAX_DAYS, max_months: DashboardStats::MAX_MONTHS },
+          user_stats: stats.users,
+          transactions: stats.transactions,
+          payments: stats.payments,
+          payout_status_labels: DemoProgramAccess::PAYOUT_STATUS_LABELS
         }
         # Spec (対応待ち): 未対応問い合わせの件数 — only for operators who may handle inquiries.
         if current_admin.inquiry_management_access?

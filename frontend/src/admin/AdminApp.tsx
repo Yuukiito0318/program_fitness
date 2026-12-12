@@ -28,6 +28,8 @@ import { AdminRefundDetailPage } from './pages/AdminRefundDetailPage'
 import { AdminReviewDetailPage } from './pages/AdminReviewDetailPage'
 import { AdminReviewListPage } from './pages/AdminReviewListPage'
 import { AdminRefundExceptionPage } from './pages/AdminRefundExceptionPage'
+import { AdminPayoutsPage } from './pages/AdminPayoutsPage'
+import { AdminSalesPage } from './pages/AdminSalesPage'
 import { AdminRefundListPage } from './pages/AdminRefundListPage'
 import { AdminUserDetailPage } from './pages/AdminUserDetailPage'
 import { AdminUsersPage } from './pages/AdminUsersPage'
@@ -64,6 +66,8 @@ export default function AdminApp() {
           <Route path="reviews/:id" element={<AdminReviewDetailPage />} />
           <Route path="orders" element={<AdminOrderListPage />} />
           <Route path="orders/:id" element={<AdminOrderDetailPage />} />
+          <Route path="sales" element={<AdminSalesPage />} />
+          <Route path="sales/payouts" element={<AdminPayoutsPage />} />
           <Route path="refunds" element={<AdminRefundListPage />} />
           <Route path="refunds/exception" element={<AdminRefundExceptionPage />} />
           <Route path="refunds/:id" element={<AdminRefundDetailPage />} />

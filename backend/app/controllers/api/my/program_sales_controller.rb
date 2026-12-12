@@ -1,7 +1,8 @@
 # Sale operations on the logged-in user's own program (販売開始の最終確認・販売停止・販売再開・下書きに戻す).
 #
 # GET  /api/my/programs/:program_id/sale                  販売開始・再開の条件と、満たしていない理由
-# POST /api/my/programs/:program_id/sale { agreed: true } 販売開始（下書き → 販売中。S3 の条件をすべて確認）
+# POST /api/my/programs/:program_id/sale { agreed: true, agreed_no_claims: true } 販売開始（下書き → 販売中。S3 の条件をすべて確認）
+#      agreed_no_claims: ダイエット・健康のプログラムだけ必要（D8「効果を断定する表現を使っていません」）
 # POST /api/my/programs/:program_id/sale/suspend          販売停止（販売中 → 販売停止中）
 # POST /api/my/programs/:program_id/sale/resume           販売再開（販売停止中 → 販売中。販売者の条件を再確認）
 # POST /api/my/programs/:program_id/sale/return_to_draft  下書きに戻す（購入者0人のときだけ）
@@ -20,7 +21,8 @@ module Api
 
       def create
         agreed = ActiveModel::Type::Boolean.new.cast(params[:agreed]) == true
-        @program.start_sale!(actor: current_user, agreed: agreed)
+        agreed_no_claims = ActiveModel::Type::Boolean.new.cast(params[:agreed_no_claims]) == true
+        @program.start_sale!(actor: current_user, agreed: agreed, agreed_no_claims: agreed_no_claims)
         render_done("販売を開始しました（デモ）。検索とプログラム詳細に表示されます。")
       rescue Program::SaleConditionsNotMet => e
         render json: { error: e.message, checks: e.checks }, status: :unprocessable_content
@@ -68,6 +70,10 @@ module Api
           {
             status: program.status,
             status_label: program.status_label,
+            genre: program.genre,
+            genre_label: program.genre_label,
+            # D8: the extra agreement shown on the final confirmation (nil for 筋トレ)
+            no_claims_agreement: program.wellness? ? Program::NO_CLAIMS_AGREEMENT : nil,
             buyers_count: program.buyers_count,
             start_checks: start_checks,
             can_start_sale: program.draft? && start_checks.all? { |c| c[:met] },

@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { acceptDialogs, ADMIN_PASSWORD, adminLogin, ADMINS, invitationToken } from '../helpers'
+import { confirmDialog, openLoginPage, ADMIN_PASSWORD, adminLogin, ADMINS, invitationToken } from '../helpers'
 
 // 運営者のパスワード（P1-P5）：自分で変更する／管理者が再設定のメールを送る → リンクから設定 → ログイン
 
 async function operatorLogin(page: Page, email: string, password: string) {
-  await page.goto('/admin/login')
+  await openLoginPage(page, '/admin/login')
   await page.getByLabel('メールアドレス').fill(email)
   await page.getByLabel('パスワード').fill(password)
   await page.getByRole('button', { name: 'ログイン', exact: true }).click()
@@ -39,14 +39,14 @@ test('an operator changes their own password and logs in with it', async ({ page
 
 test('a manager sends a password-reset email; the link sets a new password once', async ({ page }) => {
   const NEW = 'e2e-reset-password-12'
-  await page.goto('/admin/login')
+  await openLoginPage(page, '/admin/login')
   await expect(page.getByText(/パスワードを忘れ/)).toHaveCount(0)
 
-  acceptDialogs(page)
   await adminLogin(page, ADMINS.full)
   await page.goto('/admin/operators')
   await page.getByRole('link', { name: 'E2Eパスワード再設定' }).click()
   await page.getByRole('button', { name: 'パスワード再設定のメールを送る' }).click()
+  await confirmDialog(page, 'メールを送る')
   await expect(page.getByText('パスワード再設定のメールを送信しました。', { exact: false })).toBeVisible()
 
   // The manager cannot send one to themself (P3)

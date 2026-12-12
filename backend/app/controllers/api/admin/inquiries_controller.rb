@@ -16,27 +16,10 @@ module Api
 
       before_action :require_inquiry_management_access!
       before_action :set_inquiry, only: %i[show update]
+      before_action :require_csv_export_access!, only: :export
 
       def index
-        inquiries = Inquiry.includes(:user, :matched_user, :assigned_admin).order(created_at: :desc, id: :desc)
-        inquiries = inquiries.where(status: params[:status]) if Inquiry.statuses.key?(params[:status])
-        inquiries = inquiries.where(category: params[:category]) if Inquiry::CATEGORIES.key?(params[:category])
-        inquiries = inquiries.where(source: params[:source]) if Inquiry.sources.key?(params[:source])
-        if (from = parse_date(params[:received_from]))
-          inquiries = inquiries.where(created_at: from.beginning_of_day..)
-        end
-        if (to = parse_date(params[:received_to]))
-          inquiries = inquiries.where(created_at: ..to.end_of_day)
-        end
-        if (q = params[:q].to_s.strip.first(100)).present?
-          pattern = "%#{Inquiry.sanitize_sql_like(q)}%"
-          conditions = [ "inquiries.subject ILIKE :p", "users.nickname ILIKE :p", "inquiries.contact_name ILIKE :p" ]
-          if current_admin.personal_info_access?
-            conditions += [ "users.email_address ILIKE :p", "inquiries.contact_email ILIKE :p" ]
-          end
-          inquiries = inquiries.left_joins(:user).where(conditions.join(" OR "), p: pattern)
-        end
-
+        inquiries = filtered_inquiries
         total = inquiries.count
         page = [ params[:page].to_i, 1 ].max
         records = inquiries.offset((page - 1) * PER_PAGE).limit(PER_PAGE)
@@ -44,6 +27,25 @@ module Api
           inquiries: records.map { |i| summary_json(i) },
           total: total, page: page, per_page: PER_PAGE, total_pages: (total.to_f / PER_PAGE).ceil
         }
+      end
+
+      # GET /api/admin/inquiries/export  CSV出力（4-1。問い合わせ管理の権限もある運営者だけ）
+      def export
+        send_admin_csv(list: "inquiries", scope: filtered_inquiries, columns: [
+          { header: "問い合わせNo.", value: ->(i) { i.id } },
+          { header: "受付", value: ->(i) { i.member? ? "ログインして送信" : "ログインなしの窓口" } },
+          { header: "カテゴリー", value: ->(i) { Inquiry::CATEGORIES[i.category] } },
+          { header: "件名", value: ->(i) { i.subject } },
+          { header: "対応状況", value: ->(i) { i.status_label } },
+          { header: "利用者ID", value: ->(r) { r.user&.id } },
+          { header: "利用者", value: ->(r) { csv_user_name(r.user) } },
+          { header: "利用者のメールアドレス", value: ->(r) { csv_user_email(r.user) }, personal: true },
+          { header: "名前（ログインなし）", value: ->(i) { i.contact_name }, personal: true },
+          { header: "連絡先メールアドレス（ログインなし）", value: ->(i) { i.contact_email }, personal: true },
+          { header: "担当者", value: ->(i) { i.assigned_admin&.name } },
+          { header: "受信日時", value: ->(i) { csv_time(i.created_at) } },
+          { header: "最後のやりとり", value: ->(i) { csv_time(i.last_message_at) } }
+        ])
       end
 
       def show
@@ -96,6 +98,28 @@ module Api
       end
 
       private
+        def filtered_inquiries
+          inquiries = Inquiry.includes(:user, :matched_user, :assigned_admin).order(created_at: :desc, id: :desc)
+          inquiries = inquiries.where(status: params[:status]) if Inquiry.statuses.key?(params[:status])
+          inquiries = inquiries.where(category: params[:category]) if Inquiry::CATEGORIES.key?(params[:category])
+          inquiries = inquiries.where(source: params[:source]) if Inquiry.sources.key?(params[:source])
+          if (from = parse_date(params[:received_from]))
+            inquiries = inquiries.where(created_at: from.beginning_of_day..)
+          end
+          if (to = parse_date(params[:received_to]))
+            inquiries = inquiries.where(created_at: ..to.end_of_day)
+          end
+          if (q = params[:q].to_s.strip.first(100)).present?
+            pattern = "%#{Inquiry.sanitize_sql_like(q)}%"
+            conditions = [ "inquiries.subject ILIKE :p", "users.nickname ILIKE :p", "inquiries.contact_name ILIKE :p" ]
+            if current_admin.personal_info_access?
+              conditions += [ "users.email_address ILIKE :p", "inquiries.contact_email ILIKE :p" ]
+            end
+            inquiries = inquiries.left_joins(:user).where(conditions.join(" OR "), p: pattern)
+          end
+          inquiries
+        end
+
         def set_inquiry
           @inquiry = Inquiry.includes(:user, :matched_user, :assigned_admin, messages: :admin_user, notes: :admin_user)
                             .find_by(id: params[:id])

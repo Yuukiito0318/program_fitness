@@ -1,10 +1,12 @@
-/** Prominent notice shown on every demo checkout screen. */
-export function DemoNotice({ detail }: { detail?: string }) {
+import './demo-checkout.css'
+
+/** Prominent notice shown on every demo checkout screen, and (with its own title) on the sales / payment screens. */
+export function DemoNotice({ title, detail }: { title?: string; detail?: string }) {
   return (
     <div className="demo-notice" role="note">
       <span className="demo-notice-tag">DEMO</span>
       <div>
-        <strong>デモです。実際の請求・決済・返金は発生しません。</strong>
+        <strong>{title ?? 'デモです。実際の請求・決済・返金は発生しません。'}</strong>
         <p>
           {detail ??
             '実際のカード番号・セキュリティコード・銀行口座情報は入力しないでください。入力内容はこの画面の中だけで使い、サーバーへの送信や保存は行いません。購入を完了すると、「どのプログラムを」「どの支払い方法で」の2つだけを送り、デモ注文として購入履歴に保存します（開発環境のみ）。'}

@@ -42,6 +42,9 @@ class User < ApplicationRecord
   # 通知 (N1-N9): the user's own notifications and their read / hidden state of announcements.
   has_many :notifications, dependent: :delete_all
   has_many :announcement_receipts, dependent: :delete_all
+  # 4-3 ユーザー情報の変更履歴（項目名と日時だけ）. Deleted with the personal data after the retention period.
+  has_many :change_events, -> { order(created_at: :desc, id: :desc) }, class_name: "UserChangeEvent", dependent: :delete_all
+  after_update :record_change_event
 
   # 退会 (withdrawal, W2-W10): see UserWithdrawal (the withdrawal itself) and WithdrawnUserPurge (erasure after the
   # retention period). A withdrawn user cannot log in, reset the password or verify the email; the row is kept so
@@ -97,6 +100,16 @@ class User < ApplicationRecord
       id = SecureRandom.alphanumeric(16).downcase
       return id unless exists?(public_id: id)
     end
+  end
+
+  # 販売者ページ（2-1）: shown only while something is on sale, and never for a withdrawn or suspended user.
+  def seller_page_visible?
+    !withdrawn? && !suspended? && programs.publicly_visible.exists?
+  end
+
+  # The id in the seller page URL (/sellers/:public_id), or nil when the page is not shown.
+  def seller_page_id
+    seller_page_visible? ? public_id : nil
   end
 
   # The profile image URL for screens, or nil (no image, or withdrawn: 1-2). The query changes when the image changes.
@@ -225,5 +238,10 @@ class User < ApplicationRecord
       elsif birth_date && training_started_on < birth_date.beginning_of_month
         errors.add(:training_started_on, :before_birth)
       end
+    end
+
+    # 4-3: which tracked items changed (names only, never the values)
+    def record_change_event
+      UserChangeEvent.record!(self, saved_changes.keys & UserChangeEvent::TRACKED_COLUMNS)
     end
 end

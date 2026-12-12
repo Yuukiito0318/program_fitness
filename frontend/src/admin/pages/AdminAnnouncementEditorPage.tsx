@@ -1,25 +1,54 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { Alert, Field, TextAreaField } from '../../components/Form'
+import { Alert, Field, FieldMessages, TextAreaField } from '../../components/Form'
 import { api, ApiError, type FieldErrors } from '../../lib/api'
 import { formatDateTime } from '../format'
-import type { AdminAnnouncement } from '../types'
+import { ANNOUNCEMENT_AUDIENCE_OPTIONS, type AdminAnnouncement, type AnnouncementAudience } from '../types'
+import { useConfirm } from '../../components/confirm'
 
-type Form = { title: string; body: string }
-type Loaded = { id: string; form?: Form; announcement?: AdminAnnouncement; error?: string }
+// starts_at / ends_at are datetime-local values (the browser's time zone, i.e. JST for operators); empty = not set.
+type Form = { title: string; body: string; audience: AnnouncementAudience; starts_at: string; ends_at: string }
+type Loaded = { id: string; form?: Form; original?: Form; announcement?: AdminAnnouncement; error?: string }
+
+const EMPTY_FORM: Form = { title: '', body: '', audience: 'all', starts_at: '', ends_at: '' }
+
+const pad = (n: number) => String(n).padStart(2, '0')
+function toLocalInput(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+// datetime-local has no time zone: send it as an absolute time ('' clears it).
+const toIso = (local: string) => (local ? new Date(local).toISOString() : '')
+
+const isScheduled = (a: AdminAnnouncement) => !!a.starts_at && new Date(a.starts_at) > new Date()
+
+function formOf(a: AdminAnnouncement): Form {
+  return { title: a.title, body: a.body ?? '', audience: a.audience, starts_at: toLocalInput(a.starts_at), ends_at: toLocalInput(a.ends_at) }
+}
+
+const DELIVERY_BADGE: Record<AdminAnnouncement['delivery_status'], string> = {
+  draft: 'badge pending',
+  scheduled: 'badge pending',
+  delivering: 'badge ok',
+  ended: 'badge',
+  retracted: 'badge ng',
+}
 
 const TITLE_MAX = 100
 const BODY_MAX = 10000
 
 // お知らせの作成・編集・配信（N5-N7）。下書き保存 → 内容を確認して「配信する」（確認ダイアログ）。
 // 配信後も編集でき、利用者には最新の内容と「更新：日時」が表示される（既読・未読は変わらない）。
+// 4-5: 配信対象（全員／購入したことがある人／販売を始めたことがある人）と配信開始（予約）・配信終了。どちらも表示するときに判定する。
 export function AdminAnnouncementEditorPage() {
+  const confirm = useConfirm()
   const { id } = useParams()
   const isNew = id === undefined
   const navigate = useNavigate()
   const flash = (useLocation().state as { flash?: string } | null)?.flash
   const [version, setVersion] = useState(0)
-  const [loaded, setLoaded] = useState<Loaded | null>(isNew ? { id: 'new', form: { title: '', body: '' } } : null)
+  const [loaded, setLoaded] = useState<Loaded | null>(isNew ? { id: 'new', form: EMPTY_FORM } : null)
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -28,7 +57,7 @@ export function AdminAnnouncementEditorPage() {
     if (isNew) return
     api
       .get<{ announcement: AdminAnnouncement }>(`/api/admin/announcements/${id}`)
-      .then(({ announcement: a }) => setLoaded({ id: id!, announcement: a, form: { title: a.title, body: a.body ?? '' } }))
+      .then(({ announcement: a }) => setLoaded({ id: id!, announcement: a, form: formOf(a), original: formOf(a) }))
       .catch((e: unknown) => setLoaded({ id: id!, error: e instanceof ApiError ? e.message : '読み込みに失敗しました。' }))
   }, [id, isNew, version])
 
@@ -40,6 +69,7 @@ export function AdminAnnouncementEditorPage() {
   const published = a?.status === 'published'
   const retracted = a?.status === 'retracted'
   const set = (key: keyof Form, value: string) => setLoaded({ ...loaded, form: { ...form, [key]: value } })
+  const payload = { ...form, starts_at: toIso(form.starts_at), ends_at: toIso(form.ends_at) }
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault()
@@ -48,10 +78,10 @@ export function AdminAnnouncementEditorPage() {
     setMessage(null)
     try {
       if (isNew) {
-        const data = await api.post<{ message: string; announcement: AdminAnnouncement }>('/api/admin/announcements', form)
+        const data = await api.post<{ message: string; announcement: AdminAnnouncement }>('/api/admin/announcements', payload)
         navigate(`/admin/announcements/${data.announcement.id}`, { replace: true, state: { flash: data.message } })
       } else {
-        const data = await api.patch<{ message: string; announcement: AdminAnnouncement }>(`/api/admin/announcements/${id}`, form)
+        const data = await api.patch<{ message: string; announcement: AdminAnnouncement }>(`/api/admin/announcements/${id}`, payload)
         setMessage({ kind: 'success', text: data.message })
         setVersion((v) => v + 1)
       }
@@ -66,7 +96,13 @@ export function AdminAnnouncementEditorPage() {
   }
 
   const handlePublish = async () => {
-    if (!window.confirm(`「${a?.title}」を配信しますか？\n利用者全員の「通知」に表示されます。配信の取り消しはできません（配信後も編集はできます）。`)) return
+    if (!a) return
+    const scheduled = isScheduled(a)
+    const target = a.audience === 'all' ? '利用者全員' : `「${a.audience_label}」`
+    const when = scheduled && a.starts_at ? `${formatDateTime(a.starts_at)}から` : 'すぐに'
+    const until = a.ends_at ? `（${formatDateTime(a.ends_at)}まで）` : ''
+    const message = `「${a.title}」を配信しますか？\n${when}${target}の「通知」に表示されます${until}。配信後も編集でき、配信を取り消すこともできます。`
+    if (!(await confirm({ message, confirmLabel: scheduled ? '予約して配信する' : '配信する' }))) return
     setBusy(true)
     setMessage(null)
     try {
@@ -78,7 +114,8 @@ export function AdminAnnouncementEditorPage() {
     }
   }
 
-  const changed = a ? form.title !== a.title || form.body !== (a.body ?? '') : false
+  const original = loaded.original
+  const changed = original ? (Object.keys(form) as (keyof Form)[]).some((k) => form[k] !== original[k]) : false
 
   return (
     <>
@@ -94,7 +131,19 @@ export function AdminAnnouncementEditorPage() {
         <dl className="details card announcement-admin-meta">
           <dt>状態</dt>
           <dd>
-            <span className={published ? 'badge ok' : retracted ? 'badge ng' : 'badge pending'}>{a.status_label}</span>
+            <span className={DELIVERY_BADGE[a.delivery_status]}>{a.delivery_status_label}</span>
+          </dd>
+          <dt>配信対象</dt>
+          <dd>{a.audience_label}</dd>
+          <dt>配信期間</dt>
+          <dd>
+            {a.starts_at || a.ends_at ? (
+              <>
+                {a.starts_at ? formatDateTime(a.starts_at) : '配信したとき'} 〜 {a.ends_at ? formatDateTime(a.ends_at) : '終了日時なし'}
+              </>
+            ) : (
+              <span className="muted">指定なし（配信したときから表示）</span>
+            )}
           </dd>
           {retracted && (
             <>
@@ -122,7 +171,7 @@ export function AdminAnnouncementEditorPage() {
       )}
       {published && (
         <div className="alert alert-info">
-          <p>配信済みです。保存した内容は利用者の通知にすぐ反映され、「更新：日時」が表示されます（既読・未読は変わりません）。</p>
+          <p>配信済みです。保存した内容は利用者の通知にすぐ反映され、「更新：日時」が表示されます（既読・未読は変わりません）。配信対象・期間を変えると、表示される人・期間もすぐに変わります。</p>
         </div>
       )}
 
@@ -153,13 +202,46 @@ export function AdminAnnouncementEditorPage() {
           errors={errors}
           hint={`改行はそのまま表示されます（HTMLやMarkdownは使えません）。${form.body.length} / ${BODY_MAX}文字`}
         />
+        <fieldset className="fieldset">
+          <legend>配信対象</legend>
+          {ANNOUNCEMENT_AUDIENCE_OPTIONS.map((o) => (
+            <label key={o.value} className="radio-line radio-line-top">
+              <input type="radio" name="audience" value={o.value} checked={form.audience === o.value} onChange={() => set('audience', o.value)} />
+              <span className="radio-text">
+                <strong>{o.label}</strong>
+                <span className="hint">{o.hint}</span>
+              </span>
+            </label>
+          ))}
+          <FieldMessages messages={errors.audience ?? []} />
+        </fieldset>
+        <div className="announcement-period">
+          <Field
+            label="配信開始日時（任意・予約）"
+            name="starts_at"
+            type="datetime-local"
+            value={form.starts_at}
+            onChange={(e) => set('starts_at', e.target.value)}
+            errors={errors}
+            hint="空欄の場合は、配信したときから表示します。"
+          />
+          <Field
+            label="配信終了日時（任意）"
+            name="ends_at"
+            type="datetime-local"
+            value={form.ends_at}
+            onChange={(e) => set('ends_at', e.target.value)}
+            errors={errors}
+            hint="過ぎると通知一覧と未読の件数から消えます。空欄の場合は終了しません。"
+          />
+        </div>
         <div className="button-row button-row-wrap">
           <button type="submit" className={published ? 'button' : 'button secondary'} disabled={busy}>
             {busy ? '処理中…' : isNew || !published ? '下書き保存' : '保存する'}
           </button>
           {a && !published && (
             <button type="button" className="button" onClick={handlePublish} disabled={busy || changed}>
-              配信する
+              {isScheduled(a) ? '予約して配信する' : '配信する'}
             </button>
           )}
         </div>
@@ -173,6 +255,7 @@ export function AdminAnnouncementEditorPage() {
 
 // 配信取り消し（P7）：理由は必須・確認ダイアログ。取り消すと利用者全員の通知一覧から消え、未読の件数にも数えない。
 function RetractForm({ announcement: a }: { announcement: AdminAnnouncement }) {
+  const confirm = useConfirm()
   const navigate = useNavigate()
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -181,7 +264,7 @@ function RetractForm({ announcement: a }: { announcement: AdminAnnouncement }) {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!window.confirm(`「${a.title}」の配信を取り消しますか？\n利用者全員の通知一覧から消えます。取り消したお知らせは編集・再配信できません。`)) return
+    if (!(await confirm({ message: `「${a.title}」の配信を取り消しますか？\n利用者全員の通知一覧から消えます。取り消したお知らせは編集・再配信できません。`, confirmLabel: '配信を取り消す', danger: true }))) return
     setBusy(true)
     setErrors({})
     setMessage('')

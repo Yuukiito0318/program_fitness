@@ -8,7 +8,7 @@
 #   permitted here. No payment is made and no external service is called.
 # - Price comes from the program; the purchase completion time is the server's current time.
 # - Checks (all on the server): email address verified (decided for the demo), purchase requirements
-#   (18+ and 3+ years: the existing User#seller_requirements rule, which the addendum applies to buyers),
+#   (筋トレ: 18+ and 3+ years, the addendum's rule; ダイエット・健康: 18+ only, decision D6 — Program#purchase_requirements_met?),
 #   program publicly visible, not the user's own program (assumption), konbini only 1,000 JPY or more
 #   (provisional rule), not already purchased (one active demo order per user and program).
 module Api
@@ -24,13 +24,14 @@ module Api
           return render_refused(:forbidden, "email_not_verified",
                                 "メールアドレスの確認が済んでいないため、注文は作成されていません（デモ）。マイページから確認メールを再送できます。")
         end
-        unless current_user.seller_requirements[:self_declared_requirements_met]
-          return render_refused(:forbidden, "purchase_requirements_not_met",
-                                "購入条件（18歳以上・トレーニング歴3年以上）を満たしていないため、注文は作成されていません（デモ）。")
-        end
-
         program = Program.publicly_visible.includes(days: :exercises).find_by(id: attrs[:program_id])
         return render json: { error: "プログラムが見つかりません。", code: "program_not_found" }, status: :not_found unless program
+
+        # D6: 筋トレ = 18歳以上・トレーニング歴3年以上 / ダイエット・健康 = 18歳以上（歴は問わない）
+        unless program.purchase_requirements_met?(current_user)
+          return render_refused(:forbidden, "purchase_requirements_not_met",
+                                "購入条件（#{Program.purchase_requirements_label(program.genre)}）を満たしていないため、注文は作成されていません（デモ）。")
+        end
 
         # Assumption (not in the spec / addendum 7章 #12 要確認): a user cannot buy their own program.
         if program.user_id == current_user.id

@@ -16,6 +16,7 @@ module Api
   module Admin
     class ReviewsController < BaseController
       before_action :set_review, only: :show
+      before_action :require_csv_export_access!, only: :export
 
       def index
         reviews = filtered_reviews
@@ -28,6 +29,26 @@ module Api
           reviews: records.map { |r| summary_json(r) },
           total: total, page: page, per_page: Review::PER_PAGE, total_pages: (total.to_f / Review::PER_PAGE).ceil
         }
+      end
+
+      # GET /api/admin/reviews/export  CSV出力（4-1）
+      def export
+        scope = filtered_reviews.includes(:user, demo_program_access: :seller).order(created_at: :desc, id: :desc)
+        send_admin_csv(list: "reviews", scope: scope, columns: [
+          { header: "レビューID", value: ->(r) { r.id } },
+          { header: "状態", value: ->(r) { r.status_label } },
+          { header: "評価（星）", value: ->(r) { r.rating } },
+          { header: "本文", value: ->(r) { r.body } },
+          { header: "プログラム名（購入時点）", value: ->(r) { r.demo_program_access.title } },
+          { header: "投稿者ID", value: ->(r) { r.user&.id } },
+          { header: "投稿者", value: ->(r) { csv_user_name(r.user) } },
+          { header: "投稿者のメールアドレス", value: ->(r) { csv_user_email(r.user) }, personal: true },
+          { header: "販売者ID", value: ->(r) { r.demo_program_access.seller&.id } },
+          { header: "販売者", value: ->(r) { csv_user_name(r.demo_program_access.seller) } },
+          { header: "販売者のメールアドレス", value: ->(r) { csv_user_email(r.demo_program_access.seller) }, personal: true },
+          { header: "投稿日時", value: ->(r) { csv_time(r.created_at) } },
+          { header: "編集日時", value: ->(r) { csv_time(r.edited_at) } }
+        ])
       end
 
       def show

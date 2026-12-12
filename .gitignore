@@ -30,3 +30,10 @@ backend/public/uploads/
 # Rails credential keys: never commit
 backend/config/master.key
 backend/config/credentials/*.key
+
+# 企画書・紹介動画（4-0: Git に含めない。ファイル自体は残す）
+/program_fitness_企画書.pptx
+/program_fitness_企画紹介動画.mp4
+# The same kind of files with other names, in the project folder itself (not in subfolders)
+/*.pptx
+/*.mp4

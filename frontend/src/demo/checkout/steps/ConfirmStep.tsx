@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import type { CurrentUser } from '../../../types/user'
-import { CATEGORY_LABELS, formatDuration, formatPrice, type PublicProgramDetail } from '../../../types/program'
+import { CATEGORY_LABELS, formatDuration, formatPrice, isWellnessGenre, type PublicProgramDetail } from '../../../types/program'
+import { WellnessNotice } from '../../../components/WellnessNotice'
 import { feeBreakdown } from '../demoValidation'
 
 type Props = {
@@ -17,9 +18,12 @@ export function ConfirmStep({ program, user, onNext, onCancel }: Props) {
   const price = program.price ?? 0
   const { platformFee, sellerShare } = feeBreakdown(price)
   const duration = formatDuration(program.duration_value, program.duration_unit)
+  // D6: 筋トレ = 18歳以上・トレーニング歴3年以上 / ダイエット・健康 = 18歳以上だけ（サーバーでも同じ判定）
+  const wellness = isWellnessGenre(program.genre)
   const eligible = user?.seller_requirements
-    ? user.seller_requirements.age.met && user.seller_requirements.training_years.met
+    ? user.seller_requirements.age.met && (wellness || user.seller_requirements.training_years.met)
     : null
+  const requirements = program.purchase_requirements_label
 
   return (
     <>
@@ -27,6 +31,7 @@ export function ConfirmStep({ program, user, onNext, onCancel }: Props) {
 
       <section className="card demo-summary">
         <div className="tags">
+          <span className="tag genre-tag">{program.genre_label}</span>
           {program.category && <span className="tag">{CATEGORY_LABELS[program.category]}</span>}
           {duration && <span className="tag">{duration}</span>}
           {program.split_method && <span className="tag">{program.split_method}</span>}
@@ -36,6 +41,7 @@ export function ConfirmStep({ program, user, onNext, onCancel }: Props) {
           販売者：{program.creator.nickname ?? '名前未設定'}
           {program.creator.training_years !== null && `（トレーニング歴${program.creator.training_years}年）`}
         </p>
+        {program.wellness_notice && <WellnessNotice text={program.wellness_notice} />}
 
         <dl className="demo-amounts">
           <div>
@@ -71,10 +77,15 @@ export function ConfirmStep({ program, user, onNext, onCancel }: Props) {
 
       <section className="card">
         <h2>購入条件</h2>
-        {user && eligible && <p className="demo-ok">✓ 購入条件（18歳以上・トレーニング歴3年以上）を満たしています。</p>}
+        <p>
+          {wellness
+            ? `${program.genre_label}のプログラムは、${requirements}の方が購入できます（トレーニング歴は問いません）。`
+            : `筋トレのプログラムは、${requirements}の方が購入できます。`}
+        </p>
+        {user && eligible && <p className="demo-ok">✓ 購入条件（{requirements}）を満たしています。</p>}
         {user && eligible === false && (
           <p className="demo-warn">
-            購入条件（18歳以上・トレーニング歴3年以上）を満たしていないため、手続きを完了してもデモ注文は作成されません。操作の流れのみ体験できます。
+            購入条件（{requirements}）を満たしていないため、手続きを完了してもデモ注文は作成されません。操作の流れのみ体験できます。
           </p>
         )}
         {user && !user.email_verified && (

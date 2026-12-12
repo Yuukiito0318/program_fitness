@@ -19,7 +19,7 @@
 }
 
 .report-toggle:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -27,8 +27,8 @@
   margin-top: 8px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
 }
 
 .report-form-title {
@@ -43,7 +43,7 @@
 .report-done {
   margin: 8px 0 0;
   padding: 8px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--ok-bg);
   color: var(--ok);
   font-size: 0.875rem;

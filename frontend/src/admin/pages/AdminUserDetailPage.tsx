@@ -4,6 +4,7 @@ import { Alert, Field, TextAreaField } from '../../components/Form'
 import { api, ApiError, type FieldErrors } from '../../lib/api'
 import { formatDate, formatDateTime } from '../format'
 import { ACCOUNT_STATUS_BADGE, ACCOUNT_STATUS_LABELS, type AdminUserDetail, type Suspension, type Withdrawal } from '../types'
+import { useConfirm } from '../../components/confirm'
 
 type Loaded = { key: string; user?: AdminUserDetail; error?: string }
 
@@ -111,8 +112,9 @@ export function AdminUserDetailPage() {
             </dd>
             <dt>プログラム</dt>
             <dd>
-              {user.programs.total}件（販売中 {user.programs.published} / 販売停止中 {user.programs.suspended} / 運営停止中{' '}
-              {user.programs.admin_suspended} / 下書き {user.programs.draft}）
+              {user.programs.total}件（販売中 {user.programs.published} / 販売停止中 {user.programs.suspended} / 運営の非公開{' '}
+              {user.programs.admin_hidden}・販売停止 {user.programs.admin_suspended}・公開終了 {user.programs.admin_ended} / 下書き{' '}
+              {user.programs.draft}）
             </dd>
           </dl>
           <div className="button-row button-row-wrap">
@@ -189,6 +191,22 @@ export function AdminUserDetailPage() {
           </section>
         ))}
 
+      <section className="card" id="change-history">
+        <h2>ユーザー情報の変更履歴</h2>
+        <p className="hint">本人が変えた項目の名前と日時だけを記録しています（変更前・変更後の内容は残しません）。退会から1年後に削除されます。</p>
+        {user.change_history.length === 0 ? (
+          <p className="muted">変更履歴はありません。</p>
+        ) : (
+          <ul className="history">
+            {user.change_history.map((h) => (
+              <li key={`${h.changed_at}-${h.fields.join()}`}>
+                {formatDateTime(h.changed_at)}：{h.labels.join('・')}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section className="card">
         <h2>停止履歴</h2>
         {user.suspensions.length === 0 ? (
@@ -256,6 +274,7 @@ function WithdrawForm({ userId, blockers, published, onDone }: {
   published: number
   onDone: (msg: string) => void
 }) {
+  const confirm = useConfirm()
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState('')
@@ -263,10 +282,10 @@ function WithdrawForm({ userId, blockers, published, onDone }: {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!window.confirm(
+    if (!(await confirm({ message: 
       'このユーザーの退会処理を行いますか？\n' +
         'ログイン中の端末はすべてログアウトされ、今後ログインできなくなります。販売中のプログラムは販売停止になり、本人にメールで通知されます。\nこの操作は取り消せません。',
-    )) return
+    confirmLabel: '退会処理を行う', danger: true }))) return
     setBusy(true)
     setErrors({})
     setMessage('')
@@ -321,6 +340,7 @@ function WithdrawForm({ userId, blockers, published, onDone }: {
 }
 
 function SuspendForm({ userId, onDone }: { userId: number; onDone: (msg: string) => void }) {
+  const confirm = useConfirm()
   const [userReason, setUserReason] = useState('')
   const [internalNote, setInternalNote] = useState('')
   const [endsAt, setEndsAt] = useState('')
@@ -330,7 +350,7 @@ function SuspendForm({ userId, onDone }: { userId: number; onDone: (msg: string)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!window.confirm('このユーザーのアカウントを停止しますか？\nログイン中の端末はすべてログアウトされ、本人にメールで通知されます。')) return
+    if (!(await confirm({ message: 'このユーザーのアカウントを停止しますか？\nログイン中の端末はすべてログアウトされ、本人にメールで通知されます。', confirmLabel: '停止する', danger: true }))) return
     setBusy(true)
     setErrors({})
     setMessage('')
@@ -393,6 +413,7 @@ function SuspendForm({ userId, onDone }: { userId: number; onDone: (msg: string)
 }
 
 function UnsuspendForm({ userId, suspension, onDone }: { userId: number; suspension: Suspension; onDone: (msg: string) => void }) {
+  const confirm = useConfirm()
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState('')
@@ -400,7 +421,7 @@ function UnsuspendForm({ userId, suspension, onDone }: { userId: number; suspens
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!window.confirm('このユーザーの停止を解除しますか？本人にメールで通知されます。')) return
+    if (!(await confirm({ message: 'このユーザーの停止を解除しますか？本人にメールで通知されます。', confirmLabel: '解除する' }))) return
     setBusy(true)
     setErrors({})
     setMessage('')

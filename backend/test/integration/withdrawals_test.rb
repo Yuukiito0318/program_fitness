@@ -39,9 +39,10 @@ class WithdrawalsTest < ActionDispatch::IntegrationTest
     body = response.body.dup.force_encoding("UTF-8")
     assert body.start_with?("﻿"), "UTF-8 with a BOM (Excel)"
     lines = body.delete_prefix("﻿").split("\r\n")
-    assert_equal "実施日,プログラム名,種目名,セット数,重量（kg）,回数,コメント", lines[0]
-    assert_equal [ "2026-12-01,脚の日,スクワット,2,100 / 102.5,5 / 3,\"体調よし, 睡眠6時間\"",
-                   "2026-12-01,脚の日,ルーマニアンデッドリフト,1,80,8,\"体調よし, 睡眠6時間\"" ], lines[1..]
+    # D4 (2026-12-12): 時間（分）・距離（km）・食事のメモ are appended at the end (empty here)
+    assert_equal "実施日,プログラム名,種目名,セット数,重量（kg）,回数,コメント,時間（分）,距離（km）,食事のメモ", lines[0]
+    assert_equal [ "2026-12-01,脚の日,スクワット,2,100 / 102.5,5 / 3,\"体調よし, 睡眠6時間\",,,",
+                   "2026-12-01,脚の日,ルーマニアンデッドリフト,1,80,8,\"体調よし, 睡眠6時間\",,," ], lines[1..]
     assert_not_includes body, "他人のメモ"
     assert_not_includes body, "60"
 
@@ -156,7 +157,7 @@ class WithdrawalsTest < ActionDispatch::IntegrationTest
     purchase = response.parsed_body["purchase"]
     assert purchase["viewable"]
     assert_equal "スクワット", purchase["content"]["days"][0]["exercises"][0]["name"]
-    assert_equal({ "nickname" => "退会したユーザー", "withdrawn" => true }, purchase["seller"])
+    assert_equal({ "nickname" => "退会したユーザー", "withdrawn" => true, "public_id" => nil }, purchase["seller"])
     assert_not_includes response.body, "販売者W"
     assert_not_includes response.body, @seller.email_address
 
@@ -190,7 +191,7 @@ class WithdrawalsTest < ActionDispatch::IntegrationTest
     @program.update_columns(status: "published")
     get "/api/programs/#{@program.id}"
     assert_response :ok
-    assert_equal({ "nickname" => "退会したユーザー", "training_years" => nil, "withdrawn" => true, "bio" => nil },
+    assert_equal({ "nickname" => "退会したユーザー", "training_years" => nil, "withdrawn" => true, "bio" => nil, "public_id" => nil },
                  response.parsed_body["program"]["creator"])
     get "/api/programs"
     [ "販売者W", "自己紹介W", @seller.email_address ].each { |text| assert_not_includes response.body, text }

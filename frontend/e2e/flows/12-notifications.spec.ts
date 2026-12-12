@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { acceptDialogs, adminLogin, ADMINS, login, openPublicProgram, PROGRAMS, USERS } from '../helpers'
+import { confirmDialog, adminLogin, ADMINS, login, openPublicProgram, PROGRAMS, USERS } from '../helpers'
 
 // 通知（N1-N9）：購入 → 販売者の「通知」に未読の件数 → 開くと既読／運営がお知らせを配信 → 利用者の通知に出る → 削除
 
@@ -56,7 +56,6 @@ test('a purchase reaches the seller as an unread notification, which is read whe
 })
 
 test('an operator publishes an announcement; users see it, and one user deletes it from their own list', async ({ page }) => {
-  acceptDialogs(page)
   await adminLogin(page, ADMINS.limited) // N6: any enabled operator
   await page.getByRole('link', { name: 'お知らせ配信' }).first().click()
   await page.getByRole('link', { name: '＋ 新規作成' }).click()
@@ -77,6 +76,7 @@ test('an operator publishes an announcement; users see it, and one user deletes 
   await page.goto('/admin/announcements')
   await page.getByRole('link', { name: ANNOUNCEMENT_TITLE }).click()
   await page.getByRole('button', { name: '配信する' }).click()
+  await confirmDialog(page, '配信する')
   await expect(page.getByText('配信しました。利用者全員の通知に表示されます。')).toBeVisible()
 
   await page.context().clearCookies()
@@ -90,6 +90,7 @@ test('an operator publishes an announcement; users see it, and one user deletes 
   await page.getByRole('link', { name: '← 通知' }).click()
   await expect(item).not.toHaveClass(/is-unread/)
   await item.getByRole('button', { name: /を削除/ }).click()
+  await confirmDialog(page, '削除する')
   await expect(page.getByText('お知らせを一覧から削除しました。')).toBeVisible()
   await expect(page.locator('.notification-item', { hasText: ANNOUNCEMENT_TITLE })).toHaveCount(0)
 

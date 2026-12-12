@@ -5,6 +5,7 @@ import { Avatar } from '../components/Avatar'
 import { Alert } from '../components/Form'
 import { api, ApiError, apiUrl } from '../lib/api'
 import type { CurrentUser, MessageResponse } from '../types/user'
+import { useConfirm } from '../components/confirm'
 
 export function ProfilePage() {
   const { user } = useAuth()
@@ -74,10 +75,13 @@ export function ProfilePage() {
 
       <section className="card">
         <h2>購入・返金（デモ）</h2>
-        <p className="hint">購入したプログラムの確認と返金申請、販売したプログラムへの返金申請の確認ができます。</p>
+        <p className="hint">購入したプログラムの確認と返金申請、販売したプログラムの売上と返金申請の確認ができます。</p>
         <div className="button-row button-row-wrap">
           <Link className="button secondary" to="/purchases">
             購入履歴
+          </Link>
+          <Link className="button secondary" to="/sales">
+            売上
           </Link>
           <Link className="button secondary" to="/sales/refunds">
             販売したプログラムの返金申請
@@ -203,6 +207,7 @@ function SellerRequirements({ user }: { user: CurrentUser }) {
 
 // プロフィール画像の登録・変更・削除（1-2）。JPEG・PNG・WebP、2MBまで（サーバーでも確認する）。
 function AvatarEditor({ user }: { user: CurrentUser }) {
+  const confirm = useConfirm()
   const { setUser } = useAuth()
   const [result, setResult] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -229,7 +234,7 @@ function AvatarEditor({ user }: { user: CurrentUser }) {
   }
 
   const remove = async () => {
-    if (!window.confirm('プロフィール画像を削除しますか？')) return
+    if (!(await confirm({ message: 'プロフィール画像を削除しますか？', confirmLabel: '削除する', danger: true }))) return
     setBusy(true)
     try {
       const data = await api.delete<{ message: string; user: CurrentUser }>('/api/my/avatar')

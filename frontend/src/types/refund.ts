@@ -38,8 +38,13 @@ export type Purchase = {
   /** For reporting from the purchased view (null if the program was deleted) */
   program_id: number | null
   title: string
+  /** D1: the genre at purchase time (older orders = 筋トレ) */
+  genre: import('./program').ProgramGenre
+  genre_label: string
+  /** D7: the notice for diet / health (null for 筋トレ) */
+  wellness_notice: string | null
   /** The seller at purchase time (nickname only). 「退会したユーザー」 after the seller withdrew (W5). */
-  seller?: { nickname: string | null; withdrawn: boolean }
+  seller?: { nickname: string | null; withdrawn: boolean; /** Seller page; null when it is not shown */ public_id: string | null }
   price: number | null
   payment_method: 'card' | 'konbini'
   payment_method_label: string
@@ -63,7 +68,19 @@ export type Purchase = {
     days: {
       name: string
       note: string | null
-      exercises: { key: string; name: string; sets: number | null; reps: string | null; weight: string | null; rest: string | null; note: string | null }[]
+      /** D3 (absent in older orders) */
+      meal_note?: string | null
+      exercises: {
+        key: string
+        name: string
+        sets: number | null
+        reps: string | null
+        weight: string | null
+        rest: string | null
+        note: string | null
+        duration_minutes?: number | null
+        distance_km?: number | null
+      }[]
     }[]
   }
   watermark?: { nickname: string | null; order_suffix: string }

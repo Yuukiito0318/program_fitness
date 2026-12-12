@@ -6,6 +6,7 @@ module Api
     class BaseController < ApplicationController
       allow_unauthenticated_access # no user login needed...
       include AdminAuthentication  # ...but an operator login is required (before_action :require_admin)
+      include AdminCsvExport       # 4-1 CSV出力 (export actions of the list controllers)
 
       private
         # How a user is shown on every operator screen (lists and details). F5:
@@ -28,6 +29,17 @@ module Api
           return "#{user.nickname || '（ニックネーム未設定）'}（退会済み）" if user.withdrawn?
 
           user.nickname
+        end
+
+        # Same rule as user management: nickname (partial); email (partial) only with personal_info_access;
+        # user ID ("12" or "#12"), the same as the refund review list.
+        def matching_user_ids(raw)
+          q = raw.to_s.strip.first(100)
+          conditions = [ "users.nickname ILIKE :p" ]
+          conditions << "users.email_address ILIKE :p" if current_admin.personal_info_access?
+          id = q[/\A#?(\d+)\z/, 1]&.to_i
+          conditions << "users.id = :id" if id
+          User.where(conditions.join(" OR "), p: "%#{User.sanitize_sql_like(q)}%", id: id).select(:id)
         end
 
         def require_personal_info_access!
@@ -62,6 +74,13 @@ module Api
           return if current_admin.refund_decision_access?
 
           render json: { error: "返金申請を判断する権限がありません。" }, status: :forbidden
+        end
+
+        # Record payments to sellers (demo).
+        def require_payout_management_access!
+          return if current_admin.payout_management_access?
+
+          render json: { error: "支払いを記録する権限がありません。" }, status: :forbidden
         end
 
         # Operators and the audit log (A1): invite, change permissions, disable / enable, read the audit log.

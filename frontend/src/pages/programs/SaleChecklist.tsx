@@ -3,7 +3,8 @@ import type { SaleCheck } from '../../types/program'
 
 // Sale start / resume conditions with the reason and where to fix each unmet one.
 export function SaleChecklist({ checks, programId, hideAgreement = true }: { checks: SaleCheck[]; programId: number; hideAgreement?: boolean }) {
-  const shown = hideAgreement ? checks.filter((c) => c.key !== 'agreed') : checks
+  // The agreements (agreed, D8 agreed_no_claims) are the checkboxes of the confirmation page, not list items
+  const shown = hideAgreement ? checks.filter((c) => c.key !== 'agreed' && c.key !== 'agreed_no_claims') : checks
   return (
     <ul className="sale-checklist">
       {shown.map((c) => (

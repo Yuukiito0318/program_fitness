@@ -1,14 +1,27 @@
 # A training program created by a user.
 #
 # Spec (confirmed): 区分＝パワー/筋肥大/バランス、期間＝1週間〜3ヶ月、分割法は自由、販売価格＝100〜100,000円。
+# ダイエット・健康系（2026-12-12 の決定 D1〜D9）: ジャンル（筋トレ／ダイエット／健康）を足し、区分はジャンルごと。
+#   既存のプログラムはすべて筋トレ（列の初期値）。期間・価格はどのジャンルも同じ（仮定）。
 # Sale start / suspend / resume / return to draft are done by the seller (Api::My::ProgramSalesController).
 # Versions (販売版) are not implemented: buyers keep the purchase-time snapshot (DemoProgramAccess).
 class Program < ApplicationRecord
-  CATEGORIES = {
-    "power" => "パワー",
-    "hypertrophy" => "筋肥大",
-    "balance" => "バランス"
+  # D1: ジャンル
+  GENRES = { "training" => "筋トレ", "diet" => "ダイエット", "health" => "健康" }.freeze
+  DEFAULT_GENRE = "training"
+  # D2: ジャンルの中の区分（筋トレの3つは今のまま）。組み合わせはモデルで確認する。
+  CATEGORIES_BY_GENRE = {
+    "training" => { "power" => "パワー", "hypertrophy" => "筋肥大", "balance" => "バランス" },
+    "diet" => { "cardio" => "有酸素運動", "diet_training" => "筋トレ併用", "diet_and_exercise" => "食事と運動" },
+    "health" => { "stretch" => "ストレッチ", "yoga" => "ヨガ", "posture" => "姿勢改善", "fitness" => "体力づくり" }
   }.freeze
+  CATEGORIES = CATEGORIES_BY_GENRE.values.reduce(:merge).freeze
+  # D6 / D7 / D8 apply to these genres (筋トレ keeps the existing rules).
+  WELLNESS_GENRES = %w[diet health].freeze
+  # D7: shown on the public detail, the checkout demo confirmation and the purchased-program view.
+  WELLNESS_NOTICE = "医療行為ではありません。持病や体調に不安がある人は、医師に相談してから始めてください。"
+  # D8: the extra agreement on the final confirmation of a diet / health program.
+  NO_CLAIMS_AGREEMENT = "効果を断定する表現（「必ず痩せる」「病気が治る」など）を使っていません"
 
   # Spec: 期間は1週間から3ヶ月。How many weeks count as 3 months is not defined,
   # so the unit is chosen explicitly: weeks (1-12) or months (1-3). Provisional.
@@ -49,11 +62,27 @@ class Program < ApplicationRecord
   end
 
   STATUS_LABELS = { "draft" => "下書き", "published" => "販売中", "suspended" => "販売停止中",
-                    "admin_suspended" => "運営停止中" }.freeze
+                    "admin_hidden" => "非公開（運営）", "admin_suspended" => "販売停止（運営）",
+                    "admin_ended" => "公開終了（運営）" }.freeze
+
+  # 4-4 運営の3区分（決定）. All three take the program out of search / the public page / new purchases, need a reason,
+  # are told to the seller (screen, email, notification) and lock the seller out of every operation.
+  # - hide 非公開   : buyers keep viewing / recording. Releasable → back to 販売停止中 (the seller's suspended).
+  # - stop 販売停止 : buyers can NOT view / record (the former 運営停止; its data keeps the value admin_suspended).
+  #                   Releasable → 販売停止中.
+  # - end  公開終了 : buyers keep viewing / recording. NOT releasable: the program can never be sold again.
+  # Sales / payments (段階3), reviews and reports follow the buyers' viewing rule above (DemoProgramAccess,
+  # Review): only 販売停止 blocks them; no refund is made automatically for any of the three (M4).
+  ADMIN_RESTRICTIONS = {
+    "hide" => { status: "admin_hidden", label: "非公開", buyers_can_view: true, releasable: true },
+    "stop" => { status: "admin_suspended", label: "販売停止", buyers_can_view: false, releasable: true },
+    "end" => { status: "admin_ended", label: "公開終了", buyers_can_view: true, releasable: false }
+  }.freeze
+  ADMIN_LOCKED_STATUSES = ADMIN_RESTRICTIONS.values.map { |r| r[:status] }.freeze
   # Same limit as the operator's account suspension reason (assumption).
   ADMIN_REASON_MAX_LENGTH = 1000
   # Statuses shown in the operator product list (drafts are not included).
-  ADMIN_LISTED_STATUSES = %w[published suspended admin_suspended].freeze
+  ADMIN_LISTED_STATUSES = (%w[published suspended] + ADMIN_LOCKED_STATUSES).freeze
 
   belongs_to :user
   has_many :days, -> { order(:position) }, class_name: "ProgramDay",
@@ -69,12 +98,17 @@ class Program < ApplicationRecord
   # draft     : 下書き（作成者だけが見られる。購入者0人なら編集・削除できる）
   # published : 販売中（検索結果・公開詳細に表示。購入できる）
   # suspended : 販売停止中（販売者が停止。検索・公開詳細に出ず購入できない。既存の購入者は閲覧・記録できる）
-  # admin_suspended : 運営停止中（運営が理由を記録して停止。検索・公開詳細・購入の対象外。既存の購入者も閲覧・記録できない。
-  #                   販売者は何も操作できない。解除すると販売停止中に戻る）
+  # admin_hidden    : 非公開（運営）。検索・公開詳細・購入の対象外。既存の購入者は閲覧・記録できる。解除すると販売停止中に戻る
+  # admin_suspended : 販売停止（運営。以前の「運営停止」）。既存の購入者も閲覧・記録できない。解除すると販売停止中に戻る
+  # admin_ended     : 公開終了（運営）。既存の購入者は閲覧・記録できる。解除できない（二度と販売できない）
+  # During all three the seller can do nothing (4-4, ADMIN_RESTRICTIONS).
   # Transitions (sellers, from the screens): draft → published (final check, S3) / published → suspended /
   # suspended → published (S6, seller conditions re-checked) / published|suspended → draft (only with 0 buyers, S4).
-  # Transitions (operators): published|suspended → admin_suspended (M2) / admin_suspended → suspended (M5).
-  enum :status, { draft: "draft", published: "published", suspended: "suspended", admin_suspended: "admin_suspended" },
+  # Transitions (operators): published|suspended → admin_hidden|admin_suspended|admin_ended (M2, 4-4) /
+  # admin_hidden|admin_suspended → suspended (M5). admin_ended is final.
+  # admin_hidden / admin_suspended / admin_ended: 運営の非公開・販売停止・公開終了（4-4, ADMIN_RESTRICTIONS）
+  enum :status, { draft: "draft", published: "published", suspended: "suspended", admin_hidden: "admin_hidden",
+                  admin_suspended: "admin_suspended", admin_ended: "admin_ended" },
        default: "draft", validate: true
 
   # Programs anyone may see in search results. Drafts are excluded here, at the query level.
@@ -83,8 +117,9 @@ class Program < ApplicationRecord
   SEARCH_KEYWORD_MAX_WORDS = 5
 
   # Search public programs (spec: 販売中プログラムを一覧表示し、検索・絞り込みできる).
-  # filters: q, category, duration_unit, duration_min, duration_max, price_min, price_max (already parsed).
-  # Sort: newest first (published_at). Popularity / recommendation ordering is not decided in the spec.
+  # filters: q, genre（ジャンル）, category（目的＝区分）, split_method, duration_unit, duration_min, duration_max, price_min, price_max
+  # (already parsed). 分割法 is free text, so it is matched partially.
+  # Sort: newest first (published_at).
   def self.search(filters)
     scope = publicly_visible
 
@@ -104,7 +139,11 @@ class Program < ApplicationRecord
       SQL
     end
 
+    scope = scope.where(genre: filters[:genre]) if GENRES.key?(filters[:genre])
     scope = scope.where(category: filters[:category]) if CATEGORIES.key?(filters[:category])
+    if filters[:split_method].present?
+      scope = scope.where("programs.split_method ILIKE ?", "%#{sanitize_sql_like(filters[:split_method])}%")
+    end
     if DURATION_UNITS.key?(filters[:duration_unit])
       scope = scope.where(duration_unit: filters[:duration_unit])
       scope = scope.where(duration_value: filters[:duration_min]..) if filters[:duration_min]
@@ -116,15 +155,34 @@ class Program < ApplicationRecord
     scope.order(published_at: :desc, id: :desc)
   end
 
+  # ホームのおすすめ（2-2、仕様書の要確認2を決定）: programs on sale with at least min_reviews shown reviews, by star
+  # average, then number of reviews (then newest first: assumption). Both numbers: config.x.recommended_programs.
+  # Reviews that are not shown (deleted, removed, refunded orders) do not count (Review.visible).
+  # Each record also has #review_average and #review_count.
+  def self.recommended
+    settings = Rails.application.config.x.recommended_programs
+    stats = Review.visible.where.not(program_id: nil).group(:program_id)
+                  .having("COUNT(*) >= ?", settings.min_reviews)
+                  .select("reviews.program_id, AVG(reviews.rating) AS review_average, COUNT(*) AS review_count")
+    publicly_visible
+      .joins("INNER JOIN (#{stats.to_sql}) review_stats ON review_stats.program_id = programs.id")
+      .select("programs.*, review_stats.review_average, review_stats.review_count")
+      .order(Arel.sql("review_stats.review_average DESC, review_stats.review_count DESC"), published_at: :desc, id: :desc)
+      .limit(settings.limit)
+  end
+
   normalizes :title, :split_method, with: ->(v) { v.strip }
   normalizes :description, :target_audience, :equipment, with: ->(v) { v.strip.presence }
   normalizes :category, :duration_unit, with: ->(v) { v.presence }
+  normalizes :genre, with: ->(v) { v.to_s.strip.presence || DEFAULT_GENRE }
 
   validates :title, presence: true, length: { maximum: TITLE_MAX_LENGTH }
   validates :split_method, length: { maximum: SPLIT_METHOD_MAX_LENGTH }
   validates :description, length: { maximum: DESCRIPTION_MAX_LENGTH }
   validates :target_audience, :equipment, length: { maximum: TEXT_MAX_LENGTH }
+  validates :genre, inclusion: { in: GENRES.keys }
   validates :category, inclusion: { in: CATEGORIES.keys }, allow_nil: true
+  validate :category_matches_genre
   validates :duration_unit, inclusion: { in: DURATION_UNITS.keys }, allow_nil: true
   validates :duration_value, numericality: { only_integer: true }, allow_nil: true
   validates :price, numericality: { only_integer: true,
@@ -147,7 +205,8 @@ class Program < ApplicationRecord
     items << "必要な器具" if equipment.blank?
     items << "区分" if category.blank?
     items << "期間" if duration_value.blank? || duration_unit.blank?
-    items << "分割法" if split_method.blank?
+    # 仮定: 分割法は筋トレ向けの項目なので、ダイエット・健康では必須にしない
+    items << "分割法" if split_method.blank? && genre == "training"
     items << "販売価格" if price.blank?
     items << "トレーニング日と種目" if active_days.none? { |d| d.active_exercises.any? }
     items
@@ -156,6 +215,29 @@ class Program < ApplicationRecord
   def status_label
     STATUS_LABELS[status]
   end
+
+  def genre_label = GENRES[genre]
+
+  def category_label = CATEGORIES[category]
+
+  def wellness? = WELLNESS_GENRES.include?(genre)
+
+  # D6: who may buy. 筋トレ: 18歳以上・トレーニング歴3年以上（今のまま）. ダイエット・健康: 18歳以上だけ.
+  # Email verification is checked separately (every genre, as before).
+  def self.purchase_requirements_met?(user, genre)
+    r = user.seller_requirements
+    WELLNESS_GENRES.include?(genre.to_s) ? r[:age][:met] : r[:self_declared_requirements_met]
+  end
+
+  def self.purchase_requirements_label(genre)
+    if WELLNESS_GENRES.include?(genre.to_s)
+      "#{User::SELLER_MIN_AGE}歳以上"
+    else
+      "#{User::SELLER_MIN_AGE}歳以上・トレーニング歴#{User::SELLER_MIN_TRAINING_YEARS}年以上"
+    end
+  end
+
+  def purchase_requirements_met?(user) = self.class.purchase_requirements_met?(user, genre)
 
   def buyers_count
     demo_program_accesses.count
@@ -172,7 +254,8 @@ class Program < ApplicationRecord
 
   # Sale start conditions (S3). include_program: false for resuming (S6 re-checks the seller only).
   # Each check: { key:, label:, met:, message:, fix: "profile" | "editor" | "confirm" | nil }
-  def sale_checks(actor, agreed: nil, include_program: true)
+  # agreed_no_claims: D8, only for diet / health programs (nil = not asked yet, like agreed).
+  def sale_checks(actor, agreed: nil, include_program: true, agreed_no_claims: nil)
     r = actor.seller_requirements
     checks = [
       { key: "owner", label: "作成者本人", met: actor.id == user_id, message: "作成者本人だけが販売できます。", fix: nil },
@@ -195,16 +278,20 @@ class Program < ApplicationRecord
         checks << { key: "agreed", label: "最終確認への同意", met: agreed == true,
                     message: "最終確認の内容に同意してください。", fix: "confirm" }
       end
+      if wellness? && !agreed.nil?
+        checks << { key: "agreed_no_claims", label: "効果を断定する表現を使っていないことへの同意", met: agreed_no_claims == true,
+                    message: "「#{NO_CLAIMS_AGREEMENT}」に同意してください。", fix: "confirm" }
+      end
     end
     checks.each { |c| c[:message] = nil if c[:met] }
   end
 
   # draft → published (S3). published_at is set to now (assumption: a new listing after a draft).
-  def start_sale!(actor:, agreed:)
+  def start_sale!(actor:, agreed:, agreed_no_claims: false)
     with_lock do
       raise InvalidTransition, "下書きのプログラムだけ販売を開始できます（現在：#{status_label}）。" unless draft?
 
-      checks = sale_checks(actor, agreed: agreed)
+      checks = sale_checks(actor, agreed: agreed, agreed_no_claims: agreed_no_claims)
       raise SaleConditionsNotMet, checks unless checks.all? { |c| c[:met] }
 
       change_status!("published", actor, published_at: Time.current)
@@ -238,7 +325,7 @@ class Program < ApplicationRecord
   def return_to_draft!(actor:)
     with_lock do
       ensure_owner!(actor)
-      raise InvalidTransition, ADMIN_SUSPENDED_MESSAGE if admin_suspended?
+      raise InvalidTransition, admin_locked_message if admin_locked?
       unless published? || suspended?
         raise InvalidTransition, "販売中・販売停止中のプログラムだけ下書きに戻せます（現在：#{status_label}）。"
       end
@@ -248,26 +335,48 @@ class Program < ApplicationRecord
     end
   end
 
-  ADMIN_SUSPENDED_MESSAGE = "運営により停止中のため、操作できません。詳しくは運営へお問い合わせください。".freeze
+  # The program is under one of the operator's three restrictions (4-4): the seller cannot do anything.
+  def admin_locked? = ADMIN_LOCKED_STATUSES.include?(status)
 
-  # 運営停止 (M1, M2): published | suspended → admin_suspended. The reason is required and recorded.
-  # Existing buyers can no longer view the program (DemoProgramAccess#recordable?). No refund is made (M4).
-  def admin_suspend!(admin:, reason:)
-    text = validated_admin_reason(reason, "運営停止の理由")
+  # Which restriction ("hide" / "stop" / "end"), or nil
+  def admin_restriction_kind = ADMIN_RESTRICTIONS.find { |_k, r| r[:status] == status }&.first
+
+  def admin_restriction = ADMIN_RESTRICTIONS[admin_restriction_kind]
+
+  def admin_locked_message
+    "運営により#{admin_restriction&.dig(:label) || '停止'}となっているため、操作できません。詳しくは運営へお問い合わせください。"
+  end
+
+  # 非公開・販売停止・公開終了 (4-4, M1, M2): published | suspended → the restriction's status. The reason is required
+  # and recorded. Only 販売停止 stops existing buyers from viewing (DemoProgramAccess#recordable?). No refund (M4).
+  # Moving from one restriction to another is not possible (assumption): release first (公開終了 can be chosen from
+  # 販売停止中 after a release).
+  def admin_restrict!(admin:, kind:, reason:)
+    restriction = ADMIN_RESTRICTIONS[kind.to_s]
+    raise InvalidTransition, "操作の種類が正しくありません。" unless restriction
+
+    text = validated_admin_reason(reason, "#{restriction[:label]}の理由")
     with_lock do
       unless published? || suspended?
-        raise InvalidTransition, "販売中・販売停止中のプログラムだけ運営停止できます（現在：#{status_label}）。"
+        raise InvalidTransition, "販売中・販売停止中のプログラムだけ#{restriction[:label]}にできます（現在：#{status_label}）。"
       end
 
-      change_status!("admin_suspended", nil, actor_type: "admin", admin_user: admin, reason: text)
+      change_status!(restriction[:status], nil, actor_type: "admin", admin_user: admin, reason: text)
     end
   end
 
-  # 解除 (M5): admin_suspended → suspended. Whether to resume the sale is up to the seller.
+  # The former 運営停止 = 販売停止 (kept for the existing callers)
+  def admin_suspend!(admin:, reason:) = admin_restrict!(admin: admin, kind: "stop", reason: reason)
+
+  # 解除 (M5): 非公開 | 販売停止 → suspended (販売停止中). Whether to resume the sale is up to the seller.
+  # 公開終了 can never be released (decided).
   def admin_unsuspend!(admin:, reason:)
     text = validated_admin_reason(reason, "解除の理由")
     with_lock do
-      raise InvalidTransition, "運営停止中のプログラムだけ解除できます（現在：#{status_label}）。" unless admin_suspended?
+      raise InvalidTransition, "公開終了のプログラムは解除できません（二度と販売できません）。" if admin_ended?
+      unless admin_hidden? || admin_suspended?
+        raise InvalidTransition, "非公開・販売停止（運営）のプログラムだけ解除できます（現在：#{status_label}）。"
+      end
 
       change_status!("suspended", nil, actor_type: "admin", admin_user: admin, reason: text)
     end
@@ -285,17 +394,17 @@ class Program < ApplicationRecord
     end
   end
 
-  # The event that put the program into the current operator suspension (reason / time for the seller).
+  # The event that put the program into the current operator restriction (reason / time for the seller).
   def current_admin_suspension
-    return nil unless admin_suspended?
+    return nil unless admin_locked?
 
-    status_events.where(to_status: "admin_suspended").reorder(created_at: :desc, id: :desc).first
+    status_events.where(to_status: status).reorder(created_at: :desc, id: :desc).first
   end
 
   # For rails dev:publish_program / dev:unpublish_program (development only).
   def change_status_by_dev_command!(to, **attrs)
     with_lock do
-      raise InvalidTransition, ADMIN_SUSPENDED_MESSAGE if admin_suspended?
+      raise InvalidTransition, admin_locked_message if admin_locked?
 
       change_status!(to, nil, actor_type: "dev_command", **attrs)
     end
@@ -319,6 +428,13 @@ class Program < ApplicationRecord
       update_columns(status: to, updated_at: Time.current, **attrs)
       status_events.create!(actor_type: actor_type, user: actor, admin_user: admin_user, reason: reason,
                             from_status: from, to_status: to)
+    end
+
+    def category_matches_genre
+      return if category.blank? || !GENRES.key?(genre)
+      return if CATEGORIES_BY_GENRE[genre].key?(category)
+
+      errors.add(:category, :genre_mismatch, genre: genre_label)
     end
 
     def duration_is_complete_and_in_range

@@ -5,11 +5,13 @@ import { NewsArticleView } from '../../components/NewsArticleView'
 import { api, ApiError } from '../../lib/api'
 import { formatDateTime } from '../format'
 import { NEWS_STATUS_LABELS, type AdminNews } from '../types'
+import { useConfirm } from '../../components/confirm'
 
 type Loaded = { key: string; article?: AdminNews; error?: string }
 
 // ニュース詳細・公開前プレビュー・公開／非公開の切り替え（運営者専用）
 export function AdminNewsDetailPage() {
+  const confirm = useConfirm()
   const { id = '' } = useParams()
   const location = useLocation()
   const [version, setVersion] = useState(0)
@@ -43,7 +45,7 @@ export function AdminNewsDetailPage() {
     const question = published
       ? 'このニュースを非公開にしますか？ユーザー画面からすぐに表示されなくなります。'
       : 'このニュースを公開しますか？ユーザー画面のホームとニュース一覧に表示されます。'
-    if (!window.confirm(question)) return
+    if (!(await confirm({ message: question, confirmLabel: published ? '非公開にする' : '公開する' }))) return
     setBusy(true)
     setError('')
     try {

@@ -22,6 +22,10 @@ class Notification < ApplicationRecord
       category: "purchase", title: "プログラムが購入されました",
       body: "「%{title}」が購入されました（デモ注文）。"
     },
+    "payout_recorded" => {
+      category: "purchase", title: "支払いが完了しました（デモ）",
+      body: "%{period}の販売分 %{amount}円の支払いが記録されました（デモのため、実際の支払いは行われません）。"
+    },
     "refund_requested" => {
       category: "refund", title: "返金申請を受け付けました",
       body: "「%{title}」の返金申請を受け付けました。審査が終わるまで、このプログラムは閲覧できません。"
@@ -58,13 +62,22 @@ class Notification < ApplicationRecord
       category: "inquiry", title: "回答予定日が設定されました",
       body: "お問い合わせ「%{subject}」（No.%{inquiry_id}）の回答予定日：%{date}"
     },
+    # 4-4: 非公開・販売停止（以前の運営停止）・公開終了
+    "program_admin_hidden" => {
+      category: "operator", title: "プログラムが運営により非公開になりました",
+      body: "「%{title}」を運営が非公開にしました。購入済みの方は引き続き閲覧できます。理由はマイプログラムのプレビューで確認できます。"
+    },
     "program_admin_suspended" => {
-      category: "operator", title: "プログラムが運営停止になりました",
-      body: "「%{title}」の公開を運営が停止しました。理由はマイプログラムのプレビューで確認できます。"
+      category: "operator", title: "プログラムが運営により販売停止になりました",
+      body: "「%{title}」を運営が販売停止にしました（購入済みの方も閲覧できません）。理由はマイプログラムのプレビューで確認できます。"
+    },
+    "program_admin_ended" => {
+      category: "operator", title: "プログラムが運営により公開終了になりました",
+      body: "「%{title}」を運営が公開終了にしました（再び販売することはできません）。理由はマイプログラムのプレビューで確認できます。"
     },
     "program_admin_unsuspended" => {
-      category: "operator", title: "運営停止が解除されました",
-      body: "「%{title}」の運営停止が解除され、販売停止中に戻りました。販売を再開するかどうかはプレビューから選べます。"
+      category: "operator", title: "運営による非公開・販売停止が解除されました",
+      body: "「%{title}」の運営による非公開・販売停止が解除され、販売停止中に戻りました。販売を再開するかどうかはプレビューから選べます。"
     },
     "review_removed" => {
       category: "operator", title: "レビューが運営により削除されました",

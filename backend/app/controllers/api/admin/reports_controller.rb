@@ -17,6 +17,7 @@ module Api
   module Admin
     class ReportsController < BaseController
       before_action :set_report, only: %i[show update]
+      before_action :require_csv_export_access!, only: :export
 
       def index
         reports = filtered_reports
@@ -28,6 +29,25 @@ module Api
           reports: records.map { |r| summary_json(r) },
           total: total, page: page, per_page: Report::PER_PAGE, total_pages: (total.to_f / Report::PER_PAGE).ceil
         }
+      end
+
+      # GET /api/admin/reports/export  CSV出力（4-1）
+      def export
+        scope = filtered_reports.includes(:reporter, :reported_user).order(created_at: :desc, id: :desc)
+        send_admin_csv(list: "reports", scope: scope, columns: [
+          { header: "通報ID", value: ->(r) { r.id } },
+          { header: "対応状況", value: ->(r) { r.status_label } },
+          { header: "対象の種類", value: ->(r) { Report::TARGET_KINDS[r.target_kind] } },
+          { header: "対象", value: ->(r) { target_label(r) } },
+          { header: "理由", value: ->(r) { r.reason_label } },
+          { header: "通報者ID", value: ->(r) { r.reporter&.id } },
+          { header: "通報者", value: ->(r) { csv_user_name(r.reporter) } },
+          { header: "通報者のメールアドレス", value: ->(r) { csv_user_email(r.reporter) }, personal: true },
+          { header: "通報されたユーザーID", value: ->(r) { r.reported_user&.id } },
+          { header: "通報されたユーザー", value: ->(r) { csv_user_name(r.reported_user) } },
+          { header: "通報されたユーザーのメールアドレス", value: ->(r) { csv_user_email(r.reported_user) }, personal: true },
+          { header: "通報日時", value: ->(r) { csv_time(r.created_at) } }
+        ])
       end
 
       def show

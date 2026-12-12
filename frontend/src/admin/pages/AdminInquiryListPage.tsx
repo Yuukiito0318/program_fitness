@@ -1,17 +1,17 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Alert, Field, SelectField } from '../../components/Form'
-import { api, ApiError } from '../../lib/api'
+import { useLatestQuery } from '../../lib/useLatestQuery'
 import { INQUIRY_CATEGORY_LABELS, INQUIRY_STATUS_BADGE, INQUIRY_STATUS_LABELS } from '../../types/inquiry'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import type { AdminInquiryListResponse } from '../types'
+import { CsvExportButton } from '../components/CsvExportButton'
 import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
 const KEYS = ['q', 'status', 'category', 'received_from', 'received_to'] as const
 type Filters = Record<(typeof KEYS)[number], string>
 const readFilters = (p: URLSearchParams) => Object.fromEntries(KEYS.map((k) => [k, p.get(k) ?? ''])) as Filters
-type Result = { key: string; data?: AdminInquiryListResponse; error?: string }
 
 // 問い合わせ一覧（仕様：未対応・対応中・対応済みで管理し、カテゴリー、受信日、ユーザー情報で検索する）
 export function AdminInquiryListPage() {
@@ -19,15 +19,7 @@ export function AdminInquiryListPage() {
   const [params, setParams] = useSearchParams()
   const key = params.toString()
   const [form, setForm] = useState<Filters>(() => readFilters(params))
-  const [result, setResult] = useState<Result | null>(null)
-  const loading = result?.key !== key
-
-  useEffect(() => {
-    api
-      .get<AdminInquiryListResponse>(`/api/admin/inquiries${key ? `?${key}` : ''}`)
-      .then((data) => setResult({ key, data }))
-      .catch((e: unknown) => setResult({ key, error: e instanceof ApiError ? e.message : '読み込みに失敗しました。' }))
-  }, [key])
+  const { result, loading } = useLatestQuery<AdminInquiryListResponse>(`/api/admin/inquiries${key ? `?${key}` : ''}`)
 
   const apply = (filters: Filters, page = 1) => {
     const next = new URLSearchParams()
@@ -114,6 +106,7 @@ export function AdminInquiryListPage() {
       </form>
 
       <Alert kind="error">{result?.error}</Alert>
+      <CsvExportButton path="/api/admin/inquiries" query={key} name="inquiries" />
       <div className="result-head">
         <span>{loading ? '読み込み中…' : data ? `${data.total}件` : ''}</span>
         <span className="muted">受信日時の新しい順</span>

@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { NewsList } from '../components/NewsList'
+import { RecommendedPrograms } from '../components/RecommendedPrograms'
 import { api } from '../lib/api'
 import type { NewsListResponse, NewsSummary } from '../types/news'
 
 const HOME_NEWS_COUNT = 5
 
 // Home: latest published news (spec: 運営作成の筋トレニュースを表示する).
-// Recommended programs are not implemented (selection method is undecided in the spec).
+// Below it, the recommended programs (spec: おすすめプログラムを表示し、詳細・購入画面へ移動できる).
 export function HomePage() {
   const { user } = useAuth()
   const [news, setNews] = useState<NewsSummary[] | null>(null)
@@ -23,8 +24,18 @@ export function HomePage() {
 
   return (
     <>
-      <h1>program fitness</h1>
-      <p className="lead">中級者・上級者向けトレーニングプログラム</p>
+      {/* Top of the home page: colour, gradient and a large heading in place of a photo. home-hero-visual is the
+          spot where a photo can be added later (decorative only, nothing is shown in it now). */}
+      <section className="home-hero">
+        <div className="home-hero-text">
+          <h1>
+            program <span className="text-accent">fitness</span>
+          </h1>
+          {/* D9: 筋トレだけでなく、ダイエット・健康のプログラムも扱う */}
+          <p className="lead">筋トレ・ダイエット・健康のプログラム</p>
+        </div>
+        <div className="home-hero-visual" aria-hidden="true" />
+      </section>
 
       <section className="card">
         <div className="section-title-row">
@@ -36,6 +47,8 @@ export function HomePage() {
         {news?.length === 0 && <p className="muted">現在お知らせはありません。</p>}
         {news && news.length > 0 && <NewsList articles={news} showExcerpt={false} />}
       </section>
+
+      <RecommendedPrograms />
 
       <section className="card">
         {user ? (

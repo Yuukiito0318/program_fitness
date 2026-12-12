@@ -1,6 +1,6 @@
 require "test_helper"
 
-# Operator product management: list / detail, operator suspension (運営停止) and release (decisions M1-M8).
+# Operator product management: list / detail, operator restriction (非公開・販売停止・公開終了。旧「運営停止」は販売停止) and release (decisions M1-M8).
 class AdminProgramSuspensionsTest < ActionDispatch::IntegrationTest
   HEADERS = { "X-Requested-With" => "XMLHttpRequest" }.freeze
   PASSWORD = "admin-password-123"
@@ -158,7 +158,7 @@ class AdminProgramSuspensionsTest < ActionDispatch::IntegrationTest
     assert_response :conflict
     patch base, params: { program: { title: "改ざん" } }, headers: HEADERS, as: :json
     assert_response :conflict
-    assert_match "運営により停止中", response.parsed_body["error"]
+    assert_match "運営により販売停止", response.parsed_body["error"]
     delete base, headers: HEADERS
     assert_response :conflict
     assert no_buyers.reload.admin_suspended?

@@ -1,18 +1,18 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Alert, Field, SelectField } from '../../components/Form'
 import { StarDisplay } from '../../components/Stars'
-import { api, ApiError } from '../../lib/api'
+import { useLatestQuery } from '../../lib/useLatestQuery'
 import { REVIEW_STATUS_BADGE, REVIEW_STATUS_LABELS } from '../../types/review'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import type { AdminReviewListResponse } from '../types'
+import { CsvExportButton } from '../components/CsvExportButton'
 import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
 const KEYS = ['program', 'program_id', 'author', 'author_id', 'seller', 'rating', 'status', 'posted_from', 'posted_to'] as const
 type Filters = Record<(typeof KEYS)[number], string>
 const readFilters = (p: URLSearchParams) => Object.fromEntries(KEYS.map((k) => [k, p.get(k) ?? ''])) as Filters
-type Result = { key: string; data?: AdminReviewListResponse; error?: string }
 
 // レビュー管理：一覧・検索（運営は削除のみ。非表示・再表示の機能はありません）
 export function AdminReviewListPage() {
@@ -20,15 +20,7 @@ export function AdminReviewListPage() {
   const [params, setParams] = useSearchParams()
   const key = params.toString()
   const [form, setForm] = useState<Filters>(() => readFilters(params))
-  const [result, setResult] = useState<Result | null>(null)
-  const loading = result?.key !== key
-
-  useEffect(() => {
-    api
-      .get<AdminReviewListResponse>(`/api/admin/reviews${key ? `?${key}` : ''}`)
-      .then((data) => setResult({ key, data }))
-      .catch((e: unknown) => setResult({ key, error: e instanceof ApiError ? e.message : '読み込みに失敗しました。' }))
-  }, [key])
+  const { result, loading } = useLatestQuery<AdminReviewListResponse>(`/api/admin/reviews${key ? `?${key}` : ''}`)
 
   const apply = (filters: Filters, page = 1) => {
     const next = new URLSearchParams()
@@ -102,6 +94,7 @@ export function AdminReviewListPage() {
       </form>
 
       <Alert kind="error">{result?.error}</Alert>
+      <CsvExportButton path="/api/admin/reviews" query={key} name="reviews" />
       <div className="result-head">
         <span>{loading ? '読み込み中…' : data ? `${data.total}件` : ''}</span>
         <span className="muted">投稿日時の新しい順</span>

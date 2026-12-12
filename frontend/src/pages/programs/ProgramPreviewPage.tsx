@@ -2,22 +2,27 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Alert } from '../../components/Form'
 import { api, ApiError } from '../../lib/api'
-import { formatDateTime, STATUS_BADGE, STATUS_LABELS, type ProgramDetail, type SaleCheck, type SaleState } from '../../types/program'
+import { ADMIN_LOCKED_STATUSES, formatDateTime, STATUS_BADGE, STATUS_LABELS, type ProgramDetail, type SaleCheck, type SaleState } from '../../types/program'
 import { ProgramContentPreview } from './ProgramContentPreview'
 import { SaleChecklist } from './SaleChecklist'
 import './program-sale.css'
+import { useConfirm } from '../../components/confirm'
 
-// 運営停止中（M7）：停止理由・停止日時・問い合わせへの案内。販売者はこの間、何も操作できない（M6）。
+// 運営の非公開・販売停止・公開終了（M7, 4-4）：区分・理由・日時・問い合わせへの案内。販売者はこの間、何も操作できない（M6）。
 function AdminSuspensionNotice({ suspension }: { suspension: ProgramDetail['admin_suspension'] }) {
+  const label = suspension?.label ?? '販売停止'
   return (
     <div className="alert alert-error admin-suspension-notice">
       <p>
-        <strong>運営により公開を停止しています。</strong>検索・プログラム詳細に表示されず、購入済みの方も閲覧できません。停止中は、販売の再開・下書きに戻す・編集・削除はできません。
+        <strong>運営により「{label}」になっています。</strong>検索・プログラム詳細に表示されず、新しく購入できません。
+        {suspension?.buyers_can_view === false ? '購入済みの方も閲覧できません。' : '購入済みの方は、これまでどおり閲覧・記録できます。'}
+        この間は、販売の再開・下書きに戻す・編集・削除はできません。
+        {suspension?.releasable === false && '公開終了のため、再び販売することはできません。'}
       </p>
       {suspension && (
         <>
-          <p className="pre-wrap">停止理由：{suspension.reason}</p>
-          <p>停止日時：{formatDateTime(suspension.suspended_at)}</p>
+          <p className="pre-wrap">理由：{suspension.reason}</p>
+          <p>日時：{formatDateTime(suspension.suspended_at)}</p>
         </>
       )}
       <p>
@@ -30,6 +35,7 @@ function AdminSuspensionNotice({ suspension }: { suspension: ProgramDetail['admi
 // プレビュー：購入者に表示される内容（購入前の詳細）と、販売の状態・操作（最終確認へ／販売停止／販売再開／下書きに戻す）。
 // Owner only (the API returns 404 for other users' programs). The API also refuses every operation that is not allowed.
 export function ProgramPreviewPage() {
+  const confirm = useConfirm()
   const { id } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -54,7 +60,7 @@ export function ProgramPreviewPage() {
   }, [id, version])
 
   const run = async (action: 'suspend' | 'resume' | 'return_to_draft', confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return
+    if (confirmText && !(await confirm({ message: confirmText, confirmLabel: action === 'suspend' ? '販売を停止する' : '下書きに戻す', danger: action === 'suspend' }))) return
     setBusy(true)
     setError('')
     setResumeChecks(null)
@@ -74,7 +80,7 @@ export function ProgramPreviewPage() {
   }
 
   const handleDelete = async () => {
-    if (!program || !window.confirm(`「${program.title}」を削除しますか？この操作は取り消せません。`)) return
+    if (!program || !(await confirm({ message: `「${program.title}」を削除しますか？この操作は取り消せません。`, confirmLabel: '削除する', danger: true }))) return
     setBusy(true)
     try {
       await api.delete(`/api/my/programs/${program.id}`)
@@ -125,8 +131,8 @@ export function ProgramPreviewPage() {
             <strong>販売停止中</strong>です。検索とプログラム詳細には表示されず、新しく購入できません。購入済みの方は購入時点の内容を引き続き閲覧できます。
           </p>
         )}
-        {program.status === 'admin_suspended' && <AdminSuspensionNotice suspension={program.admin_suspension} />}
-        {program.buyers_count > 0 && program.status !== 'admin_suspended' && (
+        {ADMIN_LOCKED_STATUSES.includes(program.status) && <AdminSuspensionNotice suspension={program.admin_suspension} />}
+        {program.buyers_count > 0 && !ADMIN_LOCKED_STATUSES.includes(program.status) && (
           <p className="hint">購入者がいるため、内容の変更・削除と、下書きに戻すことはできません。</p>
         )}
 

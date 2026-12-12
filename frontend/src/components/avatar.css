@@ -6,12 +6,12 @@
   justify-content: center;
   border-radius: 50%;
   object-fit: cover;
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: var(--color-surface-raised);
+  border: 2px solid var(--color-primary);
 }
 
 .avatar-default {
-  color: var(--muted);
+  color: var(--color-text);
   font-weight: 700;
 }
 

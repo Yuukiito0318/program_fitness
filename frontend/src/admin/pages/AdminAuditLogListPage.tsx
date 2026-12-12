@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Alert, Field, SelectField } from '../../components/Form'
-import { api, ApiError } from '../../lib/api'
+import { useLatestQuery } from '../../lib/useLatestQuery'
 import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
@@ -10,7 +10,6 @@ import type { AuditLogListResponse } from '../types'
 const KEYS = ['admin_user_id', 'action_type', 'target_type', 'target_id', 'from', 'to'] as const
 type Filters = Record<(typeof KEYS)[number], string>
 const readFilters = (p: URLSearchParams) => Object.fromEntries(KEYS.map((k) => [k, p.get(k) ?? ''])) as Filters
-type Result = { key: string; data?: AuditLogListResponse; error?: string }
 
 // 運営操作履歴（A3）：運営者・操作の種類・期間・対象で絞り込み。閲覧だけ（変更・削除はできない）。900px 以下はカード表示。
 export function AdminAuditLogListPage() {
@@ -18,17 +17,9 @@ export function AdminAuditLogListPage() {
   const [params, setParams] = useSearchParams()
   const key = params.toString()
   const [form, setForm] = useState<Filters>(() => readFilters(params))
-  const [result, setResult] = useState<Result | null>(null)
-  const loading = result?.key !== key
   const allowed = admin?.operator_management_access ?? false
 
-  useEffect(() => {
-    if (!allowed) return
-    api
-      .get<AuditLogListResponse>(`/api/admin/audit_logs${key ? `?${key}` : ''}`)
-      .then((data) => setResult({ key, data }))
-      .catch((e: unknown) => setResult({ key, error: e instanceof ApiError ? e.message : '読み込みに失敗しました。' }))
-  }, [key, allowed])
+  const { result, loading } = useLatestQuery<AuditLogListResponse>(allowed ? `/api/admin/audit_logs${key ? `?${key}` : ''}` : null)
 
   if (!allowed) return <Alert kind="error">操作履歴を見る権限がありません（運営者管理の権限が必要です）。</Alert>
 

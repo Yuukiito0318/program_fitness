@@ -6,6 +6,7 @@ import { useUnreadCount } from '../../notifications/UnreadCount'
 import { formatDateTime } from '../../types/program'
 import type { NotificationItem, NotificationListResponse } from '../../types/notification'
 import './notifications.css'
+import { useConfirm } from '../../components/confirm'
 
 const CATEGORY_ICONS: Record<string, string> = {
   purchase: '🛒',
@@ -20,6 +21,7 @@ type Loaded = { key: string; data?: NotificationListResponse; error?: string }
 // 通知一覧（N1-N4, N8）：出来事の通知と運営からのお知らせを新しい順に。押すと既読にして関係する画面へ移る。
 // 未読・既読の見分け、すべて既読、1件ずつの削除（確認あり）、ページ分け。
 export function NotificationsPage() {
+  const confirm = useConfirm()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const page = Math.max(Number(params.get('page')) || 1, 1)
@@ -57,7 +59,7 @@ export function NotificationsPage() {
   }
 
   const remove = async (item: NotificationItem) => {
-    if (!window.confirm(`「${item.title}」を削除しますか？\n自分の通知一覧から消えます（ほかの人には影響しません）。`)) return
+    if (!(await confirm({ message: `「${item.title}」を削除しますか？\n自分の通知一覧から消えます（ほかの人には影響しません）。`, confirmLabel: '削除する', danger: true }))) return
     try {
       const path = item.type === 'announcement' ? `/api/my/announcements/${item.id}` : `/api/my/notifications/${item.id}`
       const data = await api.delete<{ message: string; unread_count: number }>(path)

@@ -190,7 +190,8 @@ class AdminOrdersTest < ActionDispatch::IntegrationTest
                  .select { |r| r.path.spec.to_s.start_with?("/api/admin/orders") }
                  .map(&:verb).uniq
     assert_equal [ "GET" ], verbs
-    assert_equal %w[index show], Api::Admin::OrdersController.action_methods.to_a.sort
+    # export (4-1 CSV出力) は読み取りのみ
+    assert_equal %w[export index show], Api::Admin::OrdersController.action_methods.to_a.sort
   end
 
   private

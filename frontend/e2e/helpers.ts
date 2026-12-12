@@ -18,6 +18,16 @@ export function emailChangeToken(email: string): string {
   return token
 }
 
+/** Moves an order's purchase date 14 days back in the dedicated E2E database (e2e/backdate-order.ps1). */
+export function backdateOrder(orderNumber: string) {
+  const script = resolve(process.cwd(), 'e2e', 'backdate-order.ps1')
+  const out = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Order', orderNumber], {
+    encoding: 'utf8',
+    timeout: 120_000,
+  })
+  if (!out.includes(`BACKDATED=${orderNumber}`)) throw new Error(`could not backdate ${orderNumber}`)
+}
+
 export function invitationToken(email: string, purpose: 'invitation' | 'password_reset' = 'invitation'): string {
   const script = resolve(process.cwd(), 'e2e', 'invitation-token.ps1') // npm run e2e runs in frontend/
   const out = execFileSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-Email', email, '-Purpose', purpose], {
@@ -43,6 +53,12 @@ export const USERS = {
   leaver: 'leaver@e2e.test',
   quitter: 'quitter@e2e.test',
   target: 'target@e2e.test',
+  // 段階3 (sales / payments)
+  payoutSeller: 'payout-seller@e2e.test',
+  // 4-3 (user change history)
+  history: 'history@e2e.test',
+  // ダイエット・健康系: 25歳・トレーニング歴1年（ダイエット・健康は買える、筋トレは買えない）
+  beginner: 'beginner@e2e.test',
 } as const
 
 export const ADMINS = {
@@ -57,15 +73,38 @@ export const PROGRAMS = {
   shoulders: 'E2E 肩の日',
   back: 'E2E 背中の日',
   quitter: 'E2E 退会販売者の日',
+  /** 3 reviews: shown in the recommended programs on the home page */
+  recommended: 'E2E おすすめの日',
+  /** ダイエット・健康系（seed） */
+  walk: 'E2E 歩く日',
+  stretch: 'E2E ストレッチの日',
 } as const
 
-/** Accept every confirm() dialog (used before operations that ask for confirmation). */
-export function acceptDialogs(page: Page) {
-  page.on('dialog', (dialog) => void dialog.accept())
+/**
+ * The shared confirmation dialog (src/components/ConfirmDialog.tsx) that opens before operations such as 退会・削除:
+ * checks that it is open, presses its action button (by its label) and waits until it has closed.
+ * There are no native confirm() dialogs any more; Playwright dismisses any that would still appear, so the
+ * operation would then not happen and the test would fail.
+ */
+export async function confirmDialog(page: Page, label: string) {
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: label, exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+}
+
+/**
+ * Opens a login page and waits until its requests settle. In development (React StrictMode) the 'who is logged in?'
+ * check runs twice; filling the form before the second answer arrives lets that late 'not logged in' answer
+ * overwrite the new login (dev-only timing; the production build checks once, before the form is shown).
+ */
+export async function openLoginPage(page: Page, path: '/login' | '/admin/login' = '/login') {
+  await page.goto(path)
+  await page.waitForLoadState('networkidle')
 }
 
 export async function login(page: Page, email: string) {
-  await page.goto('/login')
+  await openLoginPage(page)
   await page.getByLabel('メールアドレス').fill(email)
   await page.getByLabel('パスワード').fill(USER_PASSWORD)
   await page.getByRole('button', { name: 'ログイン', exact: true }).click()
@@ -77,7 +116,7 @@ export async function logout(page: Page) {
 }
 
 export async function adminLogin(page: Page, email: string) {
-  await page.goto('/admin/login')
+  await openLoginPage(page, '/admin/login')
   await page.getByLabel('メールアドレス').fill(email)
   await page.getByLabel('パスワード').fill(ADMIN_PASSWORD)
   await page.getByRole('button', { name: 'ログイン', exact: true }).click()

@@ -88,6 +88,8 @@ export function AdminOrderDetailPage() {
           <dl className="details">
             <dt>タイトル</dt>
             <dd className="break">{p.title}</dd>
+            <dt>ジャンル</dt>
+            <dd>{p.genre_label}</dd>
             <dt>区分</dt>
             <dd>{p.category ? CATEGORY_LABELS[p.category] : notRecorded}</dd>
             <dt>期間</dt>

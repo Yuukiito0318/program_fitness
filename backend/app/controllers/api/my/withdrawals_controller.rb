@@ -20,7 +20,8 @@ module Api
           can_withdraw: withdrawal.blockers.empty?,
           blockers: withdrawal.blockers,
           programs_to_suspend: withdrawal.programs_to_suspend.map { |p| { id: p.id, title: p.title } },
-          admin_suspended_programs_count: current_user.programs.admin_suspended.count,
+          # 4-4: programs under the operator's 非公開・販売停止・公開終了 stay as they are
+          admin_suspended_programs_count: current_user.programs.where(status: Program::ADMIN_LOCKED_STATUSES).count,
           training_logs_count: current_user.training_logs.count,
           retention: retention_json
         }

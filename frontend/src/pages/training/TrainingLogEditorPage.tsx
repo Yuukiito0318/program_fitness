@@ -4,8 +4,12 @@ import { Alert, FieldMessages } from '../../components/Form'
 import { api, ApiError, type FieldErrors } from '../../lib/api'
 import { todayIso } from '../../lib/date'
 import {
+  DISTANCE_MAX,
+  DURATION_MAX,
+  isTimeOnlyPlan,
   MAX_EXERCISES,
   MAX_SETS,
+  MEAL_NOTE_MAX_LENGTH,
   NOTE_MAX_LENGTH,
   planText,
   type SnapshotExercise,
@@ -13,11 +17,15 @@ import {
   type TrainingProgram,
 } from '../../types/training'
 import './training.css'
+import { useConfirm } from '../../components/confirm'
 
 type SetInput = { weight: string; reps: string }
-type Entry = { key: string; name: string; plan: string; sets: SetInput[] }
+// D4: time (minutes) and distance (km) actually done, per exercise
+type Entry = { key: string; name: string; plan: string; sets: SetInput[]; duration: string; distance: string }
 
 const WEIGHT_STEP = 2.5
+const DURATION_STEP = 5
+const DISTANCE_STEP = 0.5
 
 function step(value: string, delta: number, min: number): string {
   const n = Number(value.replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)))
@@ -27,6 +35,7 @@ function step(value: string, delta: number, min: number): string {
 
 // トレーニングメモの記録（/training/new）・編集（/training/:id/edit）
 export function TrainingLogEditorPage() {
+  const confirm = useConfirm()
   const { id } = useParams()
   const editing = id !== undefined
   const navigate = useNavigate()
@@ -36,6 +45,7 @@ export function TrainingLogEditorPage() {
   const [accessId, setAccessId] = useState<number | null>(null)
   const [trainedOn, setTrainedOn] = useState(todayIso())
   const [note, setNote] = useState('')
+  const [mealNote, setMealNote] = useState('')
   const [entries, setEntries] = useState<Entry[]>([])
   const [loadError, setLoadError] = useState('')
   const [notRecordable, setNotRecordable] = useState(false)
@@ -54,6 +64,7 @@ export function TrainingLogEditorPage() {
           setAccessId(log.program.access_id)
           setTrainedOn(log.trained_on)
           setNote(log.note ?? '')
+          setMealNote(log.meal_note ?? '')
           const byKey = new Map((log.program.days ?? []).flatMap((d) => d.exercises).map((e) => [e.key, e]))
           setEntries(
             log.exercises.map((ex) => ({
@@ -61,6 +72,8 @@ export function TrainingLogEditorPage() {
               name: ex.name,
               plan: byKey.get(ex.key) ? planText(byKey.get(ex.key)!) : '',
               sets: ex.sets.map((s) => ({ weight: String(s.weight), reps: String(s.reps) })),
+              duration: ex.duration_minutes?.toString() ?? '',
+              distance: ex.distance_km != null ? String(Number(ex.distance_km)) : '',
             })),
           )
         })
@@ -79,8 +92,8 @@ export function TrainingLogEditorPage() {
 
   const program = programs?.find((p) => p.access_id === accessId) ?? null
 
-  const changeProgram = (value: string) => {
-    if (entries.length > 0 && !window.confirm('プログラムを変えると、入力中の種目は消えます。よろしいですか？')) return
+  const changeProgram = async (value: string) => {
+    if (entries.length > 0 && !(await confirm({ message: 'プログラムを変えると、入力中の種目は消えます。よろしいですか？', confirmLabel: '変更する', danger: true }))) return
     setAccessId(value ? Number(value) : null)
     setEntries([])
   }
@@ -91,7 +104,11 @@ export function TrainingLogEditorPage() {
         ? list.filter((e) => e.key !== ex.key)
         : list.length >= MAX_EXERCISES
           ? list
-          : [...list, { key: ex.key, name: ex.name, plan: planText(ex), sets: [{ weight: '', reps: '' }] }],
+          : [
+              ...list,
+              // A time / distance-only plan (walking, stretching) starts without a set row (D4)
+              { key: ex.key, name: ex.name, plan: planText(ex), sets: isTimeOnlyPlan(ex) ? [] : [{ weight: '', reps: '' }], duration: '', distance: '' },
+            ],
     )
     setFieldErrors({})
   }
@@ -104,6 +121,8 @@ export function TrainingLogEditorPage() {
     setEntries((list) =>
       list.map((e, k) => (k !== i || e.sets.length >= MAX_SETS ? e : { ...e, sets: [...e.sets, { ...(e.sets[e.sets.length - 1] ?? { weight: '', reps: '' }) }] })),
     )
+
+  const updateEntry = (i: number, patch: Partial<Entry>) => setEntries((list) => list.map((e, k) => (k === i ? { ...e, ...patch } : e)))
 
   const removeSet = (i: number, j: number) =>
     setEntries((list) => list.map((e, k) => (k !== i ? e : { ...e, sets: e.sets.filter((_, l) => l !== j) })))
@@ -127,7 +146,13 @@ export function TrainingLogEditorPage() {
         ...(editing ? {} : { program_access_id: accessId }),
         trained_on: trainedOn,
         note,
-        exercises: entries.map((en) => ({ key: en.key, sets: en.sets.map((s) => ({ weight: s.weight, reps: s.reps })) })),
+        meal_note: mealNote,
+        exercises: entries.map((en) => {
+          const timed = en.duration.trim() !== '' || en.distance.trim() !== ''
+          // With a time or distance, set rows left completely empty are not sent (they are not an error then)
+          const sets = en.sets.filter((s) => !timed || s.weight.trim() !== '' || s.reps.trim() !== '')
+          return { key: en.key, sets: sets.map((s) => ({ weight: s.weight, reps: s.reps })), duration_minutes: en.duration, distance_km: en.distance }
+        }),
       },
     }
     try {
@@ -328,6 +353,48 @@ export function TrainingLogEditorPage() {
             ＋ セットを追加（前のセットをコピー）
           </button>
           <p className="hint">重量はkg、自重の場合は0を入力します。</p>
+          {/* D4: 時間・距離（任意。セット・時間・距離のどれか1つがあれば記録できる） */}
+          <div className="training-extra">
+            <div className="training-extra-field">
+              <span className="training-extra-label" id={`duration-label-${i}`}>時間（分）</span>
+              <div className="training-stepper">
+                <button type="button" aria-label="時間を減らす" onClick={() => updateEntry(i, { duration: step(entry.duration, -DURATION_STEP, 1) })}>
+                  −
+                </button>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label={`${entry.name}の時間（分）`}
+                  placeholder="分"
+                  value={entry.duration}
+                  onChange={(e) => updateEntry(i, { duration: e.target.value })}
+                />
+                <button type="button" aria-label="時間を増やす" onClick={() => updateEntry(i, { duration: String(Math.min(DURATION_MAX, Number(step(entry.duration, DURATION_STEP, 1)))) })}>
+                  ＋
+                </button>
+              </div>
+            </div>
+            <div className="training-extra-field">
+              <span className="training-extra-label" id={`distance-label-${i}`}>距離（km）</span>
+              <div className="training-stepper">
+                <button type="button" aria-label="距離を減らす" onClick={() => updateEntry(i, { distance: step(entry.distance, -DISTANCE_STEP, 0.5) })}>
+                  −
+                </button>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  aria-label={`${entry.name}の距離（km）`}
+                  placeholder="km"
+                  value={entry.distance}
+                  onChange={(e) => updateEntry(i, { distance: e.target.value })}
+                />
+                <button type="button" aria-label="距離を増やす" onClick={() => updateEntry(i, { distance: String(Math.min(DISTANCE_MAX, Number(step(entry.distance, DISTANCE_STEP, 0.5)))) })}>
+                  ＋
+                </button>
+              </div>
+            </div>
+          </div>
+          <p className="hint">時間・距離は任意です。セット・時間・距離のどれか1つを入力すれば記録できます。</p>
           <FieldMessages messages={fieldErrors[`exercises.${i}`] ?? []} />
         </section>
       ))}
@@ -349,6 +416,22 @@ export function TrainingLogEditorPage() {
               {note.length} / {NOTE_MAX_LENGTH}文字
             </p>
             <FieldMessages messages={fieldErrors.note ?? []} />
+          </div>
+          <div className="field">
+            <label htmlFor="training-meal-note">食事のメモ（任意）</label>
+            <textarea
+              id="training-meal-note"
+              rows={3}
+              maxLength={MEAL_NOTE_MAX_LENGTH}
+              placeholder="例：朝 ごはん・納豆／昼 そば／夜 鶏むね肉とサラダ"
+              value={mealNote}
+              onChange={(e) => setMealNote(e.target.value)}
+              aria-invalid={(fieldErrors.meal_note ?? []).length > 0}
+            />
+            <p className="hint">
+              自由に書けます（カロリーの計算・体重の記録はありません）。{mealNote.length} / {MEAL_NOTE_MAX_LENGTH}文字
+            </p>
+            <FieldMessages messages={fieldErrors.meal_note ?? []} />
           </div>
         </section>
       )}

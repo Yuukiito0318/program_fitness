@@ -21,7 +21,13 @@ Rails.application.routes.draw do
 
     # Public programs: search and detail (published only, no login required)
     resources :programs, only: %i[index show] do                         # /api/programs
+      get :recommended, on: :collection                                  # /api/programs/recommended (home)
       resources :reviews, only: :index, controller: "program_reviews"    # /api/programs/:program_id/reviews (shown reviews only)
+    end
+
+    # 販売者ページ（公開。URL は users.public_id）
+    resources :sellers, only: :show, param: :public_id do                # /api/sellers/:public_id
+      get :reviews, on: :member                                          # /api/sellers/:public_id/reviews
     end
 
     # Admin (operator) APIs. Every action requires an operator login (Api::Admin::BaseController).
@@ -29,10 +35,12 @@ Rails.application.routes.draw do
       resource :session, only: %i[show create destroy]                 # /api/admin/session
       resource :dashboard, only: :show                                 # /api/admin/dashboard
       resources :users, only: %i[index show] do                        # /api/admin/users
+        get :export, on: :collection                                   # /api/admin/users/export (CSV, 4-1)
         resource :suspension, only: %i[create destroy]                 # /api/admin/users/:user_id/suspension
         resource :withdrawal, only: :create                            # /api/admin/users/:user_id/withdrawal (退会処理, W10)
       end
       resources :inquiries, only: %i[index show update] do             # /api/admin/inquiries
+        get :export, on: :collection                                   # /api/admin/inquiries/export (CSV)
         resources :replies, only: :create, controller: "inquiry_replies"   # /api/admin/inquiries/:inquiry_id/replies
         resources :notes, only: :create, controller: "inquiry_notes"       # /api/admin/inquiries/:inquiry_id/notes
       end
@@ -58,19 +66,31 @@ Rails.application.routes.draw do
       # 運営操作履歴 (A3): read only — no update / destroy routes
       resources :audit_logs, only: %i[index show]                      # /api/admin/audit_logs
       # Reports (通報管理): list / detail / status change. Sanctions are done on the review / product / user screens.
-      resources :reports, only: %i[index show update]                  # /api/admin/reports
+      resources :reports, only: %i[index show update] do               # /api/admin/reports
+        get :export, on: :collection                                   # /api/admin/reports/export (CSV)
+      end
       # Reviews: list / detail and removal only (no hide / re-show / restore — decided)
       resources :reviews, only: %i[index show] do                      # /api/admin/reviews
+        get :export, on: :collection                                   # /api/admin/reviews/export (CSV)
         resource :removal, only: :create, controller: "review_removals"  # /api/admin/reviews/:review_id/removal
       end
       # Product management (商品管理): list / detail, and operator suspension (POST) / release (DELETE)
       resources :programs, only: %i[index show] do                     # /api/admin/programs
+        get :export, on: :collection                                   # /api/admin/programs/export (CSV)
         resource :suspension, only: %i[create destroy], controller: "program_suspensions"  # /api/admin/programs/:program_id/suspension
       end
       # Purchases / sales (demo orders). Read only: no update / destroy routes on purpose.
-      resources :orders, only: %i[index show]                          # /api/admin/orders
+      resources :orders, only: %i[index show] do                       # /api/admin/orders
+        get :export, on: :collection                                   # /api/admin/orders/export (CSV)
+      end
+      # 決済・売上・支払い (demo): orders with fee / seller share / payment state, and weekly payments (POST = record as paid)
+      resources :sales, only: :index do                                # /api/admin/sales
+        get :export, on: :collection                                   # /api/admin/sales/export (CSV)
+      end
+      resources :payouts, only: %i[index create]                       # /api/admin/payouts
       # Refund requests (demo: state only, no refund API). View / decision permissions are separate.
       resources :refund_requests, only: %i[index show create] do       # /api/admin/refund_requests (create = 72h exception)
+        get :export, on: :collection                                   # /api/admin/refund_requests/export (CSV)
         resource :decision, only: :create, controller: "refund_decisions"  # /api/admin/refund_requests/:refund_request_id/decision
       end
       resources :news, only: %i[index show create update] do           # /api/admin/news
@@ -130,6 +150,10 @@ Rails.application.routes.draw do
       resources :purchases, only: %i[index show] do                     # /api/my/purchases
         resource :refund_request, only: :create, controller: "purchase_refund_requests"  # /api/my/purchases/:purchase_id/refund_request
         resource :review, only: %i[show create update destroy], controller: "purchase_reviews"  # /api/my/purchases/:purchase_id/review
+      end
+      # 売上（販売者・デモ）: own sales only
+      resource :sales, only: :show, controller: "sales" do               # /api/my/sales
+        get :orders                                                      # /api/my/sales/orders
       end
       resources :sales_refund_requests, only: %i[index show] do         # /api/my/sales_refund_requests (seller side)
         post :respond, on: :member                                       # /api/my/sales_refund_requests/:id/respond

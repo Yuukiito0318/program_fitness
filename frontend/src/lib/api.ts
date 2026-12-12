@@ -82,7 +82,37 @@ async function upload<T>(path: string, form: FormData): Promise<T> {
   return data as T
 }
 
+/**
+ * Downloads a file from a GET API (e.g. the operator CSVs) and saves it with the name the server gave.
+ * Errors (403 / 422 ...) are thrown as ApiError with the server's message, like the other calls.
+ */
+async function download(path: string, fallbackName: string): Promise<void> {
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      headers: { Accept: 'text/csv, application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      credentials: 'same-origin',
+    })
+  } catch {
+    throw new ApiError(0, 'サーバーに接続できませんでした。通信環境を確認してください。')
+  }
+  if (!response.ok) {
+    const data = ((await response.json().catch(() => null)) ?? {}) as { error?: string }
+    throw new ApiError(response.status, data.error ?? `エラーが発生しました（${response.status}）`, {}, data as Record<string, unknown>)
+  }
+  const name = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ?? fallbackName
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 export const api = {
+  download,
   upload,
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),

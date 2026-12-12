@@ -6,6 +6,7 @@ import { api, ApiError, type FieldErrors } from '../../lib/api'
 import { REVIEW_STATUS_BADGE } from '../../types/review'
 import { formatDateTime } from '../format'
 import type { AdminReviewDetail } from '../types'
+import { useConfirm } from '../../components/confirm'
 
 type Loaded = { key: string; review?: AdminReviewDetail; error?: string }
 
@@ -137,6 +138,7 @@ export function AdminReviewDetailPage() {
 }
 
 function RemovalForm({ reviewId, onDone }: { reviewId: number; onDone: (message: string) => void }) {
+  const confirm = useConfirm()
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -150,7 +152,7 @@ function RemovalForm({ reviewId, onDone }: { reviewId: number; onDone: (message:
       return
     }
     setFieldErrors({})
-    if (!window.confirm('このレビューを削除しますか？\n公開画面から消え、この注文では再投稿できなくなります。元に戻すことはできません。')) return
+    if (!(await confirm({ message: 'このレビューを削除しますか？\n公開画面から消え、この注文では再投稿できなくなります。元に戻すことはできません。', confirmLabel: '削除する', danger: true }))) return
     setSending(true)
     try {
       const data = await api.post<{ message: string }>(`/api/admin/reviews/${reviewId}/removal`, { removal_reason: reason })

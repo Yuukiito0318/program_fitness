@@ -25,9 +25,9 @@
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-field);
   color: var(--text);
   font: inherit;
   font-size: 1rem;
@@ -95,7 +95,7 @@
 
 .training-dev-hint {
   padding: 6px 10px;
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--color-secondary-text);
   overflow-wrap: anywhere;
 }
 
@@ -120,9 +120,9 @@
 .training-pick {
   min-height: 44px;
   padding: 8px 14px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-field);
   color: var(--text);
   font: inherit;
   font-size: 0.9375rem;
@@ -130,14 +130,14 @@
 }
 
 .training-pick.selected {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-fill);
   font-weight: 600;
 }
 
 .training-entry {
-  border-left: 4px solid var(--accent);
+  border-left: 4px solid var(--color-primary);
 }
 
 .training-entry-name {
@@ -174,17 +174,17 @@
 .training-stepper {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) 36px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
   overflow: hidden;
-  background: var(--bg);
+  background: var(--color-field);
 }
 
 .training-stepper button {
   min-height: 48px;
   border: 0;
-  background: var(--surface);
-  color: var(--accent);
+  background: var(--color-surface-raised);
+  color: var(--color-primary-text);
   font: inherit;
   font-size: 1.125rem;
   font-weight: 700;
@@ -198,9 +198,9 @@
   min-height: 48px;
   padding: 0 4px;
   border: 0;
-  border-left: 1px solid var(--border);
-  border-right: 1px solid var(--border);
-  background: var(--bg);
+  border-left: 1px solid var(--color-border-strong);
+  border-right: 1px solid var(--color-border-strong);
+  background: var(--color-field);
   color: var(--text);
   font: inherit;
   font-size: 1.125rem; /* 16px+ prevents zoom on iOS */
@@ -210,7 +210,7 @@
 }
 
 .training-stepper input:focus {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: -2px;
 }
 
@@ -238,4 +238,30 @@
 
 .training-editor .sticky-actions .button {
   margin-top: 0;
+}
+
+/* D4 時間（分）・距離（km）：2列（狭い画面でも2列のまま、ボタンは押しやすい大きさ） */
+.training-extra {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.training-extra-field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.training-extra-label {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+}
+
+@media (max-width: 360px) {
+  .training-extra {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

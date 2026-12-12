@@ -6,6 +6,7 @@ import { FavoriteButton } from '../../components/FavoriteButton'
 import { api, ApiError } from '../../lib/api'
 import { ReportButton } from '../../components/ReportButton'
 import { ProgramReviews } from './ProgramReviews'
+import { WellnessNotice } from '../../components/WellnessNotice'
 import {
   CATEGORY_LABELS,
   formatDateTime,
@@ -51,12 +52,14 @@ export function PublicProgramPage() {
 
       <article className="card">
         <div className="tags">
+          <span className="tag genre-tag">{p.genre_label}</span>
           {p.category && <span className="tag">{CATEGORY_LABELS[p.category]}</span>}
           {duration && <span className="tag">{duration}</span>}
           {p.split_method && <span className="tag">{p.split_method}</span>}
         </div>
         <h1 className="program-title">{p.title}</h1>
         <p className="program-price">{formatPrice(p.price) ?? '価格未設定'}</p>
+        {p.wellness_notice && <WellnessNotice text={p.wellness_notice} />}
         <div className="program-card-actions">
           <FavoriteButton key={p.id} programId={p.id} favorited={p.favorited} />
         </div>
@@ -65,6 +68,7 @@ export function PublicProgramPage() {
             購入手続きを体験する（デモ）
           </Link>
           <p className="hint">購入はデモ注文として体験できます（ログインが必要です）。実際の請求・決済は発生しません。</p>
+          <p className="hint">購入できるのは{p.purchase_requirements_label}の方です（メールアドレスの確認も必要です）。</p>
         </div>
 
         <Section title="プログラムの内容" text={p.description} />
@@ -75,7 +79,7 @@ export function PublicProgramPage() {
           <p>
             {p.days_count}日・全{p.exercises_count}種目
           </p>
-          <p className="hint">各種目のセット数・回数・重量は購入後に表示されます。</p>
+          <p className="hint">各種目のセット数・回数・重量・時間・距離と、食事のメモは購入後に表示されます。</p>
         </section>
         <ReportButton target={{ target_kind: 'program', program_id: p.id }} label="このプログラムを通報する" />
       </article>
@@ -89,7 +93,13 @@ export function PublicProgramPage() {
           <>
             <div className="avatar-row">
               <Avatar url={p.creator.avatar_url} name={p.creator.nickname} size={56} />
-              <strong>{p.creator.nickname ?? '名前未設定'}</strong>
+              <strong>
+                {p.creator.public_id ? (
+                  <Link to={`/sellers/${p.creator.public_id}`}>{p.creator.nickname ?? '名前未設定'}</Link>
+                ) : (
+                  (p.creator.nickname ?? '名前未設定')
+                )}
+              </strong>
             </div>
             <dl className="details">
               <dt>ニックネーム</dt>
@@ -99,12 +109,17 @@ export function PublicProgramPage() {
               <dt>自己紹介</dt>
               <dd className="pre-wrap">{p.creator.bio || <span className="muted">未設定</span>}</dd>
             </dl>
+            {p.creator.public_id && (
+              <Link className="button secondary" to={`/sellers/${p.creator.public_id}`}>
+                販売者ページを見る
+              </Link>
+            )}
             <ReportButton target={{ target_kind: 'user', context: 'program_seller', program_id: p.id }} label="この販売者を通報する" />
           </>
         )}
       </section>
 
-      <ProgramReviews programId={p.id} />
+      <ProgramReviews programId={p.id} seller={p.creator.public_id ? { public_id: p.creator.public_id, nickname: p.creator.nickname } : undefined} />
 
       {p.published_at && <p className="meta">公開 {formatDateTime(p.published_at)}</p>}
     </>

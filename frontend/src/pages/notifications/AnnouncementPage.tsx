@@ -6,11 +6,13 @@ import { useUnreadCount } from '../../notifications/UnreadCount'
 import { formatDateTime } from '../../types/program'
 import type { AnnouncementDetail } from '../../types/notification'
 import './notifications.css'
+import { useConfirm } from '../../components/confirm'
 
 type Loaded = { id: string; announcement?: AnnouncementDetail; error?: string }
 
 // 運営からのお知らせの本文（N5, N7）。開くと既読になる。編集されたお知らせには「更新：日時」を表示する。
 export function AnnouncementPage() {
+  const confirm = useConfirm()
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const [loaded, setLoaded] = useState<Loaded | null>(null)
@@ -27,7 +29,7 @@ export function AnnouncementPage() {
   }, [id, setCount])
 
   const remove = async () => {
-    if (!window.confirm('このお知らせを自分の通知一覧から削除しますか？（ほかの人には影響しません）')) return
+    if (!(await confirm({ message: 'このお知らせを自分の通知一覧から削除しますか？（ほかの人には影響しません）', confirmLabel: '削除する', danger: true }))) return
     try {
       await api.delete(`/api/my/announcements/${id}`)
       navigate('/notifications', { replace: true })

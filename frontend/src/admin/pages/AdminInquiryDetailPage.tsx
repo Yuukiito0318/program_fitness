@@ -10,6 +10,7 @@ import {
 } from '../../types/inquiry'
 import { formatDateTime } from '../format'
 import type { AdminInquiryDetail } from '../types'
+import { useConfirm } from '../../components/confirm'
 
 type Loaded = { key: string; inquiry?: AdminInquiryDetail; error?: string }
 type Operator = { id: number; name: string }
@@ -185,6 +186,7 @@ function describeEvent(e: AdminInquiryDetail['events'][number]): string {
 }
 
 function ReplyForm({ inquiryId, currentStatus, guest, onDone }: { inquiryId: number; currentStatus: InquiryStatus; guest: boolean; onDone: (m: string) => void }) {
+  const confirm = useConfirm()
   const [body, setBody] = useState('')
   const [status, setStatus] = useState('')
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -193,7 +195,7 @@ function ReplyForm({ inquiryId, currentStatus, guest, onDone }: { inquiryId: num
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!window.confirm('この内容で返信しますか？利用者の画面に表示され、メールでも通知されます。')) return
+    if (!(await confirm({ message: 'この内容で返信しますか？利用者の画面に表示され、メールでも通知されます。', confirmLabel: '返信する' }))) return
     setBusy(true)
     setErrors({})
     setMessage('')

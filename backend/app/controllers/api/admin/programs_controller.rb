@@ -6,7 +6,8 @@
 #   seller         販売者：ニックネーム（部分一致）・ユーザーID（"12" / "#12"）。個人情報の閲覧権限がある運営者はメールアドレスも
 #   seller_id      販売者のユーザーID（完全一致。運営のユーザー詳細からの導線用）
 #   price_min / price_max  価格（円）
-#   status         published / suspended / admin_suspended
+#   status         published / suspended / admin_hidden / admin_suspended / admin_ended
+#   genre          training / diet / health（ジャンル。ダイエット・健康系 D1）
 #   created_from / created_to    登録日（YYYY-MM-DD）
 #   published_from / published_to  販売開始日（YYYY-MM-DD）
 #   page
@@ -19,6 +20,8 @@ module Api
     class ProgramsController < BaseController
       PER_PAGE = 20
 
+      before_action :require_csv_export_access!, only: :export
+
       def index
         programs = filtered_programs
         total = programs.count
@@ -30,6 +33,26 @@ module Api
           programs: records.map { |p| summary_json(p, buyers[p.id].to_i) },
           total: total, page: page, per_page: PER_PAGE, total_pages: (total.to_f / PER_PAGE).ceil
         }
+      end
+
+      # GET /api/admin/programs/export  CSV出力（4-1）
+      def export
+        scope = filtered_programs.includes(:user).order(created_at: :desc, id: :desc)
+        buyers = DemoProgramAccess.where(program_id: scope.select(:id)).group(:program_id).count
+        send_admin_csv(list: "programs", scope: scope, columns: [
+          { header: "プログラムID", value: ->(p) { p.id } },
+          { header: "プログラム名", value: ->(p) { p.title } },
+          { header: "状態", value: ->(p) { p.status_label } },
+          { header: "販売価格（円）", value: ->(p) { p.price } },
+          { header: "ジャンル", value: ->(p) { p.genre_label } },
+          { header: "区分", value: ->(p) { Program::CATEGORIES[p.category] } },
+          { header: "販売者ID", value: ->(r) { r.user&.id } },
+          { header: "販売者", value: ->(r) { csv_user_name(r.user) } },
+          { header: "販売者のメールアドレス", value: ->(r) { csv_user_email(r.user) }, personal: true },
+          { header: "購入者数", value: ->(p) { buyers[p.id].to_i } },
+          { header: "登録日時", value: ->(p) { csv_time(p.created_at) } },
+          { header: "販売開始日時", value: ->(p) { csv_time(p.published_at) } }
+        ])
       end
 
       def show
@@ -45,6 +68,7 @@ module Api
         def filtered_programs
           scope = Program.where(status: Program::ADMIN_LISTED_STATUSES)
           scope = scope.where(status: params[:status]) if Program::ADMIN_LISTED_STATUSES.include?(params[:status])
+          scope = scope.where(genre: params[:genre]) if Program::GENRES.key?(params[:genre])
           if (q = params[:q].to_s.strip.first(100)).present?
             scope = scope.where("programs.title ILIKE ?", "%#{Program.sanitize_sql_like(q)}%")
           end
@@ -103,6 +127,8 @@ module Api
             status: program.status,
             status_label: program.status_label,
             price: program.price,
+            genre: program.genre,
+            genre_label: program.genre_label,
             category: program.category,
             seller: user_json(program.user),
             buyers_count: buyers_count,
@@ -120,11 +146,16 @@ module Api
             duration_unit: program.duration_unit,
             split_method: program.split_method,
             days: program.days.map do |day|
-              { name: day.name, note: day.note,
-                exercises: day.exercises.map { |ex| ex.slice(:name, :sets, :reps, :weight, :rest, :note) } }
+              { name: day.name, note: day.note, meal_note: day.meal_note,
+                exercises: day.exercises.map do |ex|
+                  ex.slice(:name, :sets, :reps, :weight, :rest, :note, :duration_minutes).merge("distance_km" => ex.distance_km&.to_f)
+                end }
             end,
             can_suspend: program.published? || program.suspended?,
-            can_unsuspend: program.admin_suspended?,
+            # 4-4: 非公開・販売停止 can be released; 公開終了 never
+            can_unsuspend: program.admin_hidden? || program.admin_suspended?,
+            restriction: program.admin_restriction_kind,
+            restrictions: Program::ADMIN_RESTRICTIONS.map { |k, r| { kind: k, label: r[:label], buyers_can_view: r[:buyers_can_view], releasable: r[:releasable] } },
             history: program.status_events.map do |e|
               actor = case e.actor_type
               when "admin" then "運営：#{e.admin_user&.name}"

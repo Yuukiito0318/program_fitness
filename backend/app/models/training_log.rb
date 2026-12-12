@@ -9,6 +9,7 @@
 class TrainingLog < ApplicationRecord
   # Technical limits (not in the spec; provisional).
   NOTE_MAX_LENGTH = 200
+  MEAL_NOTE_MAX_LENGTH = 1000 # D4 その日の食事のメモ（自由記述）。プログラムの食事のメモと同じ長さ（仮定）。体重は記録しない
   MAX_EXERCISES = 30
   PER_PAGE = 20
 
@@ -17,10 +18,11 @@ class TrainingLog < ApplicationRecord
   has_many :exercises, -> { order(:position) }, class_name: "TrainingLogExercise",
                                                  dependent: :destroy, inverse_of: :training_log, autosave: true
 
-  normalizes :note, with: ->(v) { v.strip.presence }
+  normalizes :note, :meal_note, with: ->(v) { v.strip.presence }
 
   validates :trained_on, presence: true
   validates :note, length: { maximum: NOTE_MAX_LENGTH }
+  validates :meal_note, length: { maximum: MEAL_NOTE_MAX_LENGTH }
   validate :trained_on_not_in_future
   validate :access_is_recordable_by_user
   validate :exercises_are_valid
@@ -29,7 +31,8 @@ class TrainingLog < ApplicationRecord
     exercises.reject(&:marked_for_destruction?)
   end
 
-  # Replaces the exercises with the sent list (in order). list: [{ key:, sets: [{ weight:, reps: }] }]
+  # Replaces the exercises with the sent list (in order).
+  # list: [{ key:, sets: [{ weight:, reps: }], duration_minutes:, distance_km: }] (time / distance: D4)
   def replace_exercises(list)
     exercises.each(&:mark_for_destruction)
     Array(list).first(MAX_EXERCISES + 1).each_with_index do |ex, i|
@@ -38,7 +41,9 @@ class TrainingLog < ApplicationRecord
         position: i + 1,
         exercise_key: key,
         exercise_name: demo_program_access&.snapshot_exercise(key)&.dig("name").to_s,
-        sets: TrainingLogExercise.normalize_sets(ex[:sets])
+        sets: TrainingLogExercise.normalize_sets(ex[:sets]),
+        duration_minutes: TrainingLogExercise.parse_number(ex[:duration_minutes]),
+        distance_km: TrainingLogExercise.parse_number(ex[:distance_km])
       )
     end
   end

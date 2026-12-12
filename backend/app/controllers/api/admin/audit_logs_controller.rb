@@ -14,7 +14,7 @@ module Api
       TARGET_TYPES = {
         "User" => "ユーザー", "AdminUser" => "運営者", "Program" => "プログラム", "Review" => "レビュー",
         "Report" => "通報", "Inquiry" => "問い合わせ", "RefundRequest" => "返金申請", "DemoProgramAccess" => "デモ注文",
-        "NewsArticle" => "ニュース", "Announcement" => "お知らせ", "AdminAuditLog" => "操作履歴"
+        "Payout" => "支払い（デモ）", "NewsArticle" => "ニュース", "Announcement" => "お知らせ", "AdminAuditLog" => "操作履歴"
       }.freeze
 
       before_action :require_operator_management_access!

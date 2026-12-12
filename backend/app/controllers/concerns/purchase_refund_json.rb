@@ -12,6 +12,10 @@ module PurchaseRefundJson
         # For reporting the program from the purchased view (nil if the program was deleted). Not a user id.
         program_id: access.program_id,
         title: access.title,
+        # D1 / D7: the genre at purchase time (older snapshots = 筋トレ) and the notice for diet / health
+        genre: access.genre,
+        genre_label: access.genre_label,
+        wellness_notice: access.wellness? ? Program::WELLNESS_NOTICE : nil,
         # The seller at purchase time, by nickname only; "退会したユーザー" after the seller withdrew (W5).
         seller: purchase_seller_json(access.seller),
         price: access.price,
@@ -36,9 +40,9 @@ module PurchaseRefundJson
     end
 
     def purchase_seller_json(seller)
-      return { nickname: nil, withdrawn: false } unless seller
+      return { nickname: nil, withdrawn: false, public_id: nil } unless seller
 
-      { nickname: seller.display_nickname, withdrawn: seller.withdrawn? }
+      { nickname: seller.display_nickname, withdrawn: seller.withdrawn?, public_id: seller.seller_page_id }
     end
 
     # Why the buyer cannot view the program. The operator's suspension reason is never shown to buyers (M3).

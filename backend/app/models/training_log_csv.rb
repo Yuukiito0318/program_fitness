@@ -1,17 +1,15 @@
 # CSV of the user's training logs (W1: トレーニングメモを退会前にダウンロードできる).
 #
 # - One row per exercise of each log (a log with no exercises gets one row with empty exercise columns).
-# - Columns: 実施日, プログラム名, 種目名, セット数, 重量（kg）, 回数, コメント.
+# - Columns: 実施日, プログラム名, 種目名, セット数, 重量（kg）, 回数, コメント, 時間（分）, 距離（km）, 食事のメモ.
+#   The last three were added on 2026-12-12 (D4) at the end, so the existing columns keep their positions.
+#   食事のメモ = the log's meal note, repeated on every row of that log like コメント.
 #   Weight and reps of each set are listed in set order, separated by " / " (e.g. "100 / 100 / 90"), so one row
 #   holds all the sets of the exercise (assumption: the decision lists weight / reps / sets as columns).
 #   コメント = the log's note (体調など), repeated on every row of that log.
-# - UTF-8 with a BOM so Excel opens it without garbled characters; CRLF line ends.
-# - Fields are quoted when needed (RFC 4180). A field starting with = + - @ (or a tab / CR) gets a leading "'" so
-#   Excel does not run it as a formula (CSV injection).
-# Written without the csv gem (not bundled with Ruby 3.4; no new gems were allowed).
+# - The text format (UTF-8 with a BOM, CRLF, quoting, formula neutralizing) is CsvText, shared with the operator CSVs.
 class TrainingLogCsv
-  BOM = "﻿".freeze
-  HEADER = %w[実施日 プログラム名 種目名 セット数 重量（kg） 回数 コメント].freeze
+  HEADER = %w[実施日 プログラム名 種目名 セット数 重量（kg） 回数 コメント 時間（分） 距離（km） 食事のメモ].freeze
 
   def self.generate(logs)
     rows = [ HEADER ]
@@ -19,7 +17,7 @@ class TrainingLogCsv
       program = log.demo_program_access&.title
       exercises = log.exercises.to_a
       if exercises.empty?
-        rows << [ log.trained_on.iso8601, program, nil, nil, nil, nil, log.note ]
+        rows << [ log.trained_on.iso8601, program, nil, nil, nil, nil, log.note, nil, nil, log.meal_note ]
         next
       end
       exercises.each do |ex|
@@ -27,10 +25,10 @@ class TrainingLogCsv
         rows << [ log.trained_on.iso8601, program, ex.exercise_name, sets.size,
                   sets.map { |s| format_number(s["weight"]) }.join(" / "),
                   sets.map { |s| s["reps"].to_s }.join(" / "),
-                  log.note ]
+                  log.note, ex.duration_minutes, ex.distance_km && format_number(ex.distance_km.to_f), log.meal_note ]
       end
     end
-    BOM + rows.map { |row| row.map { |v| field(v) }.join(",") }.join("\r\n") + "\r\n"
+    CsvText.generate(rows)
   end
 
   def self.format_number(value)
@@ -38,9 +36,5 @@ class TrainingLogCsv
     number.is_a?(Float) && number == number.floor ? number.to_i.to_s : number.to_s
   end
 
-  def self.field(value)
-    text = value.to_s
-    text = "'#{text}" if text.match?(/\A[=+\-@\t\r]/)
-    text.match?(/[",\r\n]/) || text.start_with?(" ") || text.end_with?(" ") ? %("#{text.gsub('"', '""')}") : text
-  end
+  def self.field(value) = CsvText.field(value)
 end

@@ -38,6 +38,8 @@ class RefundRequest < ApplicationRecord
   belongs_to :decided_by, class_name: "AdminUser", optional: true
   has_many :events, -> { order(:created_at, :id) }, class_name: "RefundEvent", dependent: :restrict_with_exception
 
+  # 審査中（販売者の確認中・運営の審査中）: the order is held from the seller's payments.
+  scope :under_review, -> { where(status: %w[seller_reviewing operator_reviewing]) }
   # Under review or refunded: the buyer cannot view the program (only "rejected" restores viewing).
   scope :blocking_view, -> { where(status: %w[seller_reviewing operator_reviewing refunded]) }
   # SQL form of the same seller-deadline rule: open while seller_deadline_at >= now (the deadline itself included).
@@ -128,6 +130,10 @@ class RefundRequest < ApplicationRecord
 
   def decidable?(now = Time.current)
     decided_at.nil? && (operator_reviewing? || direct_review?(now))
+  end
+
+  def under_review?
+    seller_reviewing? || operator_reviewing?
   end
 
   def blocks_viewing?

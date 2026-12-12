@@ -6,6 +6,7 @@ import { useAdminAuth } from '../auth/AdminAuthContext'
 import { PermissionCheckboxes } from '../components/PermissionCheckboxes'
 import { formatDateTime } from '../format'
 import { OPERATOR_STATUS_BADGE, OPERATOR_STATUS_LABELS, type OperatorDetail, type PermissionDefinition } from '../types'
+import { useConfirm } from '../../components/confirm'
 
 type Data = { admin_user: OperatorDetail; permission_definitions: PermissionDefinition[] }
 type Loaded = { key: string; data?: Data; error?: string }
@@ -117,10 +118,11 @@ export function AdminOperatorDetailPage() {
 }
 
 function InvitationCard({ operator: a, onDone }: { operator: OperatorDetail; onDone: (m: string) => void }) {
+  const confirm = useConfirm()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const resend = async () => {
-    if (!window.confirm(`${a.name} さんに招待メールを再送しますか？\n前に送ったリンクは使えなくなります。`)) return
+    if (!(await confirm({ message: `${a.name} さんに招待メールを再送しますか？\n前に送ったリンクは使えなくなります。`, confirmLabel: '再送する' }))) return
     setBusy(true)
     try {
       const data = await api.post<{ message: string }>(`/api/admin/admin_users/${a.id}/resend_invitation`)
@@ -148,11 +150,12 @@ function InvitationCard({ operator: a, onDone }: { operator: OperatorDetail; onD
 
 // パスワード再設定のメール（P2・P3）。無効・招待中・自分自身には送れず、理由を表示する（サーバーでも確認する）。
 function PasswordResetCard({ operator: a, onDone }: { operator: OperatorDetail; onDone: (m: string) => void }) {
+  const confirm = useConfirm()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const blocked = a.cannot_send_password_reset
   const send = async () => {
-    if (!window.confirm(`${a.name} さんにパスワード再設定のメールを送りますか？\n前に送った再設定のリンクは使えなくなります。`)) return
+    if (!(await confirm({ message: `${a.name} さんにパスワード再設定のメールを送りますか？\n前に送った再設定のリンクは使えなくなります。`, confirmLabel: 'メールを送る' }))) return
     setBusy(true)
     setMessage('')
     try {
@@ -238,6 +241,7 @@ function EditForm({ operator: a, definitions, onDone }: {
 }
 
 function DisableForm({ operator: a, onDone }: { operator: OperatorDetail; onDone: (m: string) => void }) {
+  const confirm = useConfirm()
   const [reason, setReason] = useState('')
   const [errors, setErrors] = useState<FieldErrors>({})
   const [message, setMessage] = useState('')
@@ -246,7 +250,7 @@ function DisableForm({ operator: a, onDone }: { operator: OperatorDetail; onDone
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!window.confirm(`${a.name} さんを無効にしますか？\nすぐにログインできなくなり、ログイン中の画面も使えなくなります。`)) return
+    if (!(await confirm({ message: `${a.name} さんを無効にしますか？\nすぐにログインできなくなり、ログイン中の画面も使えなくなります。`, confirmLabel: '無効にする', danger: true }))) return
     setBusy(true)
     setErrors({})
     setMessage('')
@@ -296,10 +300,11 @@ function DisableForm({ operator: a, onDone }: { operator: OperatorDetail; onDone
 }
 
 function EnableForm({ operator: a, onDone }: { operator: OperatorDetail; onDone: (m: string) => void }) {
+  const confirm = useConfirm()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const enable = async () => {
-    if (!window.confirm(`${a.name} さんを有効に戻しますか？`)) return
+    if (!(await confirm({ message: `${a.name} さんを有効に戻しますか？`, confirmLabel: '有効に戻す' }))) return
     setBusy(true)
     try {
       const data = await api.post<{ message: string }>(`/api/admin/admin_users/${a.id}/enable`)

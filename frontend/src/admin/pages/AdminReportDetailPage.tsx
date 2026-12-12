@@ -5,6 +5,7 @@ import { api, ApiError, type FieldErrors } from '../../lib/api'
 import { REPORT_STATUS_BADGE, REPORT_STATUS_LABELS, type ReportStatus } from '../../types/report'
 import { formatDateTime } from '../format'
 import type { AdminReportDetail } from '../types'
+import { useConfirm } from '../../components/confirm'
 
 type Loaded = { key: string; report?: AdminReportDetail; error?: string }
 
@@ -171,6 +172,7 @@ export function AdminReportDetailPage() {
 }
 
 function StatusForm({ report: r, onDone }: { report: AdminReportDetail; onDone: (message: string) => void }) {
+  const confirm = useConfirm()
   const [to, setTo] = useState<ReportStatus>(r.next_statuses[0])
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -186,7 +188,7 @@ function StatusForm({ report: r, onDone }: { report: AdminReportDetail; onDone: 
       return
     }
     setFieldErrors({})
-    if (!window.confirm(`対応状況を「${REPORT_STATUS_LABELS[to]}」に変更しますか？`)) return
+    if (!(await confirm({ message: `対応状況を「${REPORT_STATUS_LABELS[to]}」に変更しますか？`, confirmLabel: '変更する' }))) return
     setSending(true)
     try {
       const data = await api.patch<{ message: string }>(`/api/admin/reports/${r.id}`, { status: to, note })

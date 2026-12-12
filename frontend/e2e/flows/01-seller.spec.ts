@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { acceptDialogs, login, USERS } from '../helpers'
+import { login, USERS } from '../helpers'
 
 // 1. 販売者：ログイン → プログラムの作成 → プレビュー → 最終確認（同意） → 販売開始 → 検索に出る
 test('seller creates a program and starts the sale after the final check', async ({ page }) => {
-  acceptDialogs(page)
   await login(page, USERS.seller)
 
   await page.goto('/my/programs/new')

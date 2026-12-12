@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { acceptDialogs, emailChangeToken, USER_PASSWORD } from '../helpers'
+import { confirmDialog, openLoginPage, emailChangeToken, USER_PASSWORD } from '../helpers'
 
 // 段階1：プロフィール画像の登録・削除（1-2）、メールアドレスの変更（1-1）、利用規約などのページ（1-3）
 
@@ -7,8 +7,7 @@ import { acceptDialogs, emailChangeToken, USER_PASSWORD } from '../helpers'
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64')
 
 test('profile image and email change', async ({ page }) => {
-  acceptDialogs(page)
-  await page.goto('/login')
+  await openLoginPage(page)
   await page.getByLabel('メールアドレス').fill('mailchange@e2e.test')
   await page.getByLabel('パスワード').fill(USER_PASSWORD)
   await page.getByRole('button', { name: 'ログイン', exact: true }).click()
@@ -21,6 +20,7 @@ test('profile image and email change', async ({ page }) => {
   await expect(page.getByText('プロフィール画像を登録しました。')).toBeVisible()
   await expect(page.locator('img.avatar')).toHaveAttribute('src', /^\/api\/avatars\/[a-z0-9]{16}\?v=/)
   await page.getByRole('button', { name: '画像を削除' }).click()
+  await confirmDialog(page, '削除する')
   await expect(page.getByText('プロフィール画像を削除しました。')).toBeVisible()
   await expect(page.locator('img.avatar')).toHaveCount(0)
 

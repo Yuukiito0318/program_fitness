@@ -1,33 +1,25 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Alert, Field, SelectField } from '../../components/Form'
-import { api, ApiError } from '../../lib/api'
+import { useLatestQuery } from '../../lib/useLatestQuery'
 import { REPORT_REASONS, REPORT_STATUS_BADGE, REPORT_STATUS_LABELS } from '../../types/report'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import type { AdminReportListResponse } from '../types'
+import { CsvExportButton } from '../components/CsvExportButton'
 import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
 const KEYS = ['status', 'target_kind', 'reason_category', 'created_from', 'created_to', 'reporter', 'reported', 'reporter_id', 'reported_user_id'] as const
 type Filters = Record<(typeof KEYS)[number], string>
 const readFilters = (p: URLSearchParams) => Object.fromEntries(KEYS.map((k) => [k, p.get(k) ?? ''])) as Filters
-type Result = { key: string; data?: AdminReportListResponse; error?: string }
 
-// 通報管理：一覧・検索。処分（レビューの削除・商品の運営停止・ユーザーの停止）は各画面で行う。
+// 通報管理：一覧・検索。処分（レビューの削除・商品の非公開・販売停止・公開終了・ユーザーの停止）は各画面で行う。
 export function AdminReportListPage() {
   const { admin } = useAdminAuth()
   const [params, setParams] = useSearchParams()
   const key = params.toString()
   const [form, setForm] = useState<Filters>(() => readFilters(params))
-  const [result, setResult] = useState<Result | null>(null)
-  const loading = result?.key !== key
-
-  useEffect(() => {
-    api
-      .get<AdminReportListResponse>(`/api/admin/reports${key ? `?${key}` : ''}`)
-      .then((data) => setResult({ key, data }))
-      .catch((e: unknown) => setResult({ key, error: e instanceof ApiError ? e.message : '読み込みに失敗しました。' }))
-  }, [key])
+  const { result, loading } = useLatestQuery<AdminReportListResponse>(`/api/admin/reports${key ? `?${key}` : ''}`)
 
   const apply = (filters: Filters, page = 1) => {
     const next = new URLSearchParams()
@@ -101,6 +93,7 @@ export function AdminReportListPage() {
       </form>
 
       <Alert kind="error">{result?.error}</Alert>
+      <CsvExportButton path="/api/admin/reports" query={key} name="reports" />
       <div className="result-head">
         <span>{loading ? '読み込み中…' : data ? `${data.total}件` : ''}</span>
         <span className="muted">通報日時の新しい順</span>

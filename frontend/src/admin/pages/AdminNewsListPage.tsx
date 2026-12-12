@@ -1,14 +1,12 @@
-import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { Alert, SelectField } from '../../components/Form'
-import { api, ApiError } from '../../lib/api'
+import { useLatestQuery } from '../../lib/useLatestQuery'
 import { NEWS_CATEGORY_LABELS } from '../../types/news'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import { NEWS_STATUS_LABELS, type AdminNewsListResponse } from '../types'
 import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
-type Result = { key: string; data?: AdminNewsListResponse; error?: string }
 
 // ニュース一覧（運営者専用・非公開も含む）
 export function AdminNewsListPage() {
@@ -17,15 +15,7 @@ export function AdminNewsListPage() {
   const [params, setParams] = useSearchParams()
   const key = params.toString()
   const flash = (useLocation().state as { flash?: string } | null)?.flash
-  const [result, setResult] = useState<Result | null>(null)
-  const loading = result?.key !== key
-
-  useEffect(() => {
-    api
-      .get<AdminNewsListResponse>(`/api/admin/news${key ? `?${key}` : ''}`)
-      .then((data) => setResult({ key, data }))
-      .catch((e: unknown) => setResult({ key, error: e instanceof ApiError ? e.message : '読み込みに失敗しました。' }))
-  }, [key])
+  const { result, loading } = useLatestQuery<AdminNewsListResponse>(`/api/admin/news${key ? `?${key}` : ''}`)
 
   const update = (name: string, value: string) => {
     const next = new URLSearchParams(params)

@@ -2,10 +2,13 @@
 #
 # GET /api/programs      検索・絞り込み・新着順（ログイン不要）
 #   q             キーワード（タイトル・内容・対象者・分割法・器具・種目名。スペース区切りで AND）
-#   category      power / hypertrophy / balance
+#   genre         training / diet / health（ジャンル。D1）
+#   category      区分（画面では「目的（区分）」。ジャンルごとの区分は Program::CATEGORIES_BY_GENRE）
+#   split_method  分割法（自由入力の項目なので部分一致）
 #   duration_unit week / month（duration_min / duration_max はこの単位での範囲）
 #   price_min / price_max  価格帯（円）
 #   page          ページ番号（1ページ20件）
+# GET /api/programs/recommended  ホームのおすすめ（Program.recommended。ログイン不要）
 # GET /api/programs/:id  公開プログラムの詳細（ログイン不要。下書きは 404）
 module Api
   class ProgramsController < ApplicationController
@@ -14,9 +17,9 @@ module Api
     PER_PAGE = 20
     MAX_INT = 1_000_000
 
-    allow_unauthenticated_access only: %i[index show]
+    allow_unauthenticated_access only: %i[index recommended show]
     # Not required, but if the user is logged in we show which programs they favorited.
-    before_action :resume_session, only: %i[index show]
+    before_action :resume_session, only: %i[index recommended show]
 
     def index
       filters, errors = parse_filters
@@ -37,6 +40,17 @@ module Api
       }
     end
 
+    def recommended
+      programs = Program.recommended.includes(:user, days: :exercises).to_a
+      favorited = favorited_program_ids(programs.map(&:id))
+      render json: {
+        programs: programs.map do |p|
+          summary = { count: p.review_count, average: p.review_average.to_f.round(1) }
+          public_program_card_json(p, favorited: favorited.include?(p.id), review_summary: summary)
+        end
+      }
+    end
+
     def show
       program = Program.publicly_visible.includes(:user, days: :exercises).find_by(id: params[:id])
       return render json: { error: "プログラムが見つかりません。" }, status: :not_found unless program
@@ -51,7 +65,9 @@ module Api
         errors = {}
         filters = {
           q: params[:q].to_s.strip.first(100),
+          genre: params[:genre].presence,
           category: params[:category].presence,
+          split_method: params[:split_method].to_s.strip.first(Program::SPLIT_METHOD_MAX_LENGTH),
           duration_unit: params[:duration_unit].presence
         }
         { duration_min: "期間（下限）", duration_max: "期間（上限）",

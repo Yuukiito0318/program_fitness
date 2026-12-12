@@ -14,13 +14,15 @@
 # GET /api/admin/orders/:id  詳細（閲覧を操作履歴に記録）
 #
 # Every enabled operator may view (no extra permission). Email addresses are returned only to operators with
-# personal_info_access, the same rule as user management. Only the sale price is shown: no platform fee or
-# seller share (decided: handled together with sales management later). No training log content.
+# personal_info_access, the same rule as user management. Only the sale price is shown: the platform fee and
+# the seller's share are on 決済・売上・支払い (Api::Admin::SalesController). No training log content.
 module Api
   module Admin
     class OrdersController < BaseController
       PER_PAGE = 20
       REFUND_FILTERS = %w[none seller_reviewing operator_reviewing rejected refunded].freeze
+
+      before_action :require_csv_export_access!, only: :export
 
       def index
         orders = filtered_orders
@@ -34,6 +36,32 @@ module Api
           orders: records.map { |o| summary_json(o, now) },
           total: total, page: page, per_page: PER_PAGE, total_pages: (total.to_f / PER_PAGE).ceil
         }
+      end
+
+      VIEWING_LABELS = { "viewable" => "閲覧可", "blocked_refund_review" => "返金審査中のため停止",
+                         "blocked_refunded" => "返金完了で停止", "blocked_admin_suspended" => "運営の販売停止のため停止",
+                         "revoked" => "取り消し済み" }.freeze
+
+      # GET /api/admin/orders/export  CSV出力（4-1）
+      def export
+        now = Time.current
+        scope = filtered_orders.includes(:user, :seller, :refund_request, :program).order(purchased_at: :desc, id: :desc)
+        send_admin_csv(list: "orders", scope: scope, columns: [
+          { header: "注文番号", value: ->(o) { o.order_number } },
+          { header: "購入完了日時", value: ->(o) { csv_time(o.purchased_at) } },
+          { header: "プログラム名（購入時点）", value: ->(o) { o.title } },
+          { header: "ジャンル（購入時点）", value: ->(o) { o.genre_label } },
+          { header: "購入者ID", value: ->(r) { r.user&.id } },
+          { header: "購入者", value: ->(r) { csv_user_name(r.user) } },
+          { header: "購入者のメールアドレス", value: ->(r) { csv_user_email(r.user) }, personal: true },
+          { header: "販売者ID", value: ->(r) { r.seller&.id } },
+          { header: "販売者", value: ->(r) { csv_user_name(r.seller) } },
+          { header: "販売者のメールアドレス", value: ->(r) { csv_user_email(r.seller) }, personal: true },
+          { header: "販売価格（円）", value: ->(o) { o.price } },
+          { header: "支払い方法", value: ->(o) { o.payment_method_label } },
+          { header: "返金の状態", value: ->(o) { o.refund_request ? o.refund_request.current_status_label(now) : "申請なし" } },
+          { header: "閲覧の状態", value: ->(o) { VIEWING_LABELS[viewing_state(o)] } }
+        ])
       end
 
       def show
@@ -82,17 +110,6 @@ module Api
           else RefundRequest.where(status: value)
           end
           scope.where(id: requests.select(:demo_program_access_id))
-        end
-
-        # Same rule as user management: nickname (partial); email (partial) only with personal_info_access;
-        # user ID ("12" or "#12"), the same as the refund review list.
-        def matching_user_ids(raw)
-          q = raw.to_s.strip.first(100)
-          conditions = [ "users.nickname ILIKE :p" ]
-          conditions << "users.email_address ILIKE :p" if current_admin.personal_info_access?
-          id = q[/\A#?(\d+)\z/, 1]&.to_i
-          conditions << "users.id = :id" if id
-          User.where(conditions.join(" OR "), p: "%#{User.sanitize_sql_like(q)}%", id: id).select(:id)
         end
 
         def parse_date(value)
@@ -151,6 +168,9 @@ module Api
             id: order.program_id,
             deleted: order.program.nil?,
             title: snapshot["title"],
+            # D1: the purchase-time genre (orders made before genres existed are 筋トレ)
+            genre: order.genre,
+            genre_label: order.genre_label,
             category: snapshot["category"],
             days_count: days.size,
             exercises_count: days.sum { |d| Array(d["exercises"]).size }

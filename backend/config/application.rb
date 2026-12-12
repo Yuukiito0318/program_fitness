@@ -42,6 +42,16 @@ module Backend
     # yet (README: 要確認). Tests change it to check that the purge follows it.
     config.x.withdrawn_user_retention_period = 1.year
 
+    # 販売者への週次の支払い（PayoutSchedule）の区切り。仕様で決まっていないための仮の値（README: 仮定）。
+    # The single setting: the first day of the week, and how many days after the last day the week is paid.
+    config.x.payout.week_starts_on = :monday
+    config.x.payout.days_after_week_end = 5
+
+    # ホームのおすすめプログラム（Program.recommended）: レビューがこの件数以上ある販売中のプログラムを、この件数まで表示する。
+    # The single setting for both numbers.
+    config.x.recommended_programs.min_reviews = 3
+    config.x.recommended_programs.limit = 6
+
     config.i18n.default_locale = :ja
     config.i18n.available_locales = %i[ja en]
     # config.eager_load_paths << Rails.root.join("extras")

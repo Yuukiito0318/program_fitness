@@ -12,10 +12,12 @@ import {
   type Purchase,
 } from '../../types/refund'
 import './refund.css'
+import { useConfirm } from '../../components/confirm'
 
 // 返金申請（購入者）。購入完了から72時間以内に理由を入力して申請 → 審査状況・結果を確認。
 // Demo: only the state changes. No refund is processed; no card or bank details are asked for.
 export function RefundRequestPage() {
+  const confirm = useConfirm()
   const { id = '' } = useParams()
   const [purchase, setPurchase] = useState<Purchase | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -40,7 +42,7 @@ export function RefundRequestPage() {
       setFieldErrors({ reason: ['返金理由を入力してください'] })
       return
     }
-    if (!window.confirm('返金を申請しますか？\n審査中はこのプログラムを閲覧できなくなります。申請は取り消せません。')) return
+    if (!(await confirm({ message: '返金を申請しますか？\n審査中はこのプログラムを閲覧できなくなります。申請は取り消せません。', confirmLabel: '申請する', danger: true }))) return
     setSubmitting(true)
     try {
       const data = await api.post<{ message: string; purchase: Purchase }>(`/api/my/purchases/${id}/refund_request`, { reason })

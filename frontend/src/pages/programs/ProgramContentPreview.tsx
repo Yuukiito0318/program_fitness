@@ -1,11 +1,14 @@
+import { MealNote, WellnessNotice } from '../../components/WellnessNotice'
 import {
   CATEGORY_LABELS,
+  exerciseSpec,
   formatDuration,
   formatPrice,
+  GENRE_LABELS,
+  isWellnessGenre,
   STATUS_BADGE,
   STATUS_LABELS,
   type ProgramDetail,
-  type ProgramExercise,
 } from '../../types/program'
 
 // What buyers will see (used by the preview and the final check before the sale starts).
@@ -18,12 +21,14 @@ export function ProgramContentPreview({ program, showStatus = true }: { program:
       <article className="card">
         <div className="tags">
           {showStatus && <span className={STATUS_BADGE[program.status]}>{STATUS_LABELS[program.status]}</span>}
+          <span className="tag genre-tag">{GENRE_LABELS[program.genre]}</span>
           {program.category && <span className="tag">{CATEGORY_LABELS[program.category]}</span>}
           {duration && <span className="tag">{duration}</span>}
           {program.split_method && <span className="tag">{program.split_method}</span>}
         </div>
         <h1 className="program-title">{program.title}</h1>
         <p className="program-price">{price ?? <span className="muted">価格未設定</span>}</p>
+        {isWellnessGenre(program.genre) && <WellnessNotice text={program.wellness_notice} />}
 
         <Section title="プログラムの内容" text={program.description} />
         <Section title="対象者" text={program.target_audience} />
@@ -49,6 +54,7 @@ export function ProgramContentPreview({ program, showStatus = true }: { program:
             </ol>
           )}
           {day.note && <p className="hint pre-wrap">{day.note}</p>}
+          <MealNote text={day.meal_note} />
         </section>
       ))}
 
@@ -74,14 +80,4 @@ function Section({ title, text }: { title: string; text: string | null }) {
       {text ? <p className="pre-wrap">{text}</p> : <p className="muted">未入力</p>}
     </section>
   )
-}
-
-function exerciseSpec(ex: ProgramExercise): string {
-  const parts: string[] = []
-  if (ex.sets != null && ex.reps) parts.push(`${ex.sets}セット × ${ex.reps}回`)
-  else if (ex.sets != null) parts.push(`${ex.sets}セット`)
-  else if (ex.reps) parts.push(`${ex.reps}回`)
-  if (ex.weight) parts.push(ex.weight)
-  if (ex.rest) parts.push(`休憩 ${ex.rest}`)
-  return parts.join(' ・ ') || '—'
 }

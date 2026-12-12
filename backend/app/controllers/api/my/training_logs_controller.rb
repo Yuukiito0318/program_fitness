@@ -83,14 +83,15 @@ module Api
 
         def log_params
           params.expect(training_log: [
-            :program_access_id, :trained_on, :note,
-            exercises: [ [ :key, sets: [ [ :weight, :reps ] ] ] ]
+            :program_access_id, :trained_on, :note, :meal_note,
+            exercises: [ [ :key, :duration_minutes, :distance_km, sets: [ [ :weight, :reps ] ] ] ]
           ])
         end
 
         def save_log(log, attrs, success_status)
           log.trained_on = attrs[:trained_on] if attrs.key?(:trained_on)
           log.note = attrs[:note] if attrs.key?(:note)
+          log.meal_note = attrs[:meal_note] if attrs.key?(:meal_note)
           log.replace_exercises(attrs[:exercises]) if attrs.key?(:exercises)
 
           if log.save
@@ -151,9 +152,11 @@ module Api
             id: log.id,
             trained_on: log.trained_on.iso8601,
             note: log.note,
+            meal_note: log.meal_note,
             program: training_program_json(log.demo_program_access, with_days: with_days),
             exercises: log.exercises.map do |ex|
-              { key: ex.exercise_key, name: ex.exercise_name, sets: ex.sets.map { |s| s.slice("weight", "reps") } }
+              { key: ex.exercise_key, name: ex.exercise_name, sets: ex.sets.map { |s| s.slice("weight", "reps") },
+                duration_minutes: ex.duration_minutes, distance_km: ex.distance_km&.to_f }
             end,
             created_at: log.created_at.iso8601,
             updated_at: log.updated_at.iso8601

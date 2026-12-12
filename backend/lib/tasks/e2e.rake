@@ -62,6 +62,16 @@ namespace :e2e do
     puts "TOKEN=#{user.generate_token_for(:email_change)}"
   end
 
+  # 段階3: an order bought on the screen belongs to this week, whose payment day has not come. Moves it 14 days back.
+  #   RAILS_ENV=test DB_TEST_NAME=program_fitness_e2e ruby bin/rails e2e:backdate_order ORDER=<order number>
+  desc "Move an order's purchase date 14 days back (only in the dedicated E2E database)"
+  task backdate_order: :environment do
+    e2e_guard!
+    order = DemoProgramAccess.find_by!(order_number: ENV["ORDER"].to_s.strip)
+    order.update_columns(purchased_at: order.purchased_at - 14.days)
+    puts "BACKDATED=#{order.order_number}"
+  end
+
   desc "Load data for the browser E2E checks (only into the dedicated E2E database)"
   task seed: :environment do
     e2e_guard!
@@ -75,7 +85,7 @@ namespace :e2e do
     admin = AdminUser.create!(email_address: "admin@e2e.test", name: "E2E運営（全権限）", password: E2E_ADMIN_PASSWORD,
                       personal_info_access: true, user_management_access: true, news_management_access: true,
                       inquiry_management_access: true, refund_view_access: true, refund_decision_access: true,
-                      operator_management_access: true)
+                      operator_management_access: true, payout_management_access: true, csv_export_access: true)
     AdminUser.create!(email_address: "staff@e2e.test", name: "E2E運営（権限なし）", password: E2E_ADMIN_PASSWORD)
     # An operator who was invited but has not set a password (screenshot of the password-setting screen)
     AdminUser.invite!(name: "E2E招待中の運営者", email_address: "invited@e2e.test", permissions: {}, invited_by: admin)
@@ -99,6 +109,15 @@ namespace :e2e do
     Review.create!(demo_program_access: author_order, program: legs, user: author, rating: 2,
                    body: "E2E の既存レビュー（通報の確認用）")
 
+    # 段階2 2-2: a program with 3 reviews (average 4.0), so it is in the recommended programs on the home page
+    recommended = e2e_program(seller, "E2E おすすめの日", 3000)
+    [ 5, 4, 3 ].each_with_index do |rating, i|
+      reviewer = e2e_user("reviewer#{i + 1}@e2e.test", "E2Eおすすめ投稿者#{i + 1}")
+      order = DemoProgramAccess.grant!(user: reviewer, program: recommended, purchased_at: 12.days.ago)
+      Review.create!(demo_program_access: order, program: recommended, user: reviewer, rating: rating,
+                     body: "E2E おすすめのレビュー#{i + 1}")
+    end
+
     # 退会 (withdrawal flows): a user who downloads the CSV and withdraws, a seller who withdraws while a buyer keeps
     # the purchase, and a user the operator withdraws.
     leaver = e2e_user("leaver@e2e.test", "E2E退会する人")
@@ -112,6 +131,40 @@ namespace :e2e do
     DemoProgramAccess.grant!(user: buyer, program: quitter_program, purchased_at: 5.days.ago)
     e2e_user("target@e2e.test", "E2E退会処理の対象")
     e2e_user("mailchange@e2e.test", "E2Eメール変更") # 段階1 1-1 / 1-2
+    e2e_user("history@e2e.test", "E2E変更履歴", training_started_on: 1.year.ago.to_date) # 4-3 (training: 1 year)
+    # ダイエット・健康系（D1〜D9）: 18歳以上・トレーニング歴1年の購入者（ダイエット・健康は買える、筋トレは買えない）と、
+    # ダイエット・健康のプログラム（時間・距離・食事のメモあり）
+    e2e_user("beginner@e2e.test", "E2E初心者", birth_date: 25.years.ago.to_date, training_started_on: 1.year.ago.to_date)
+    seller.programs.create!(
+      title: "E2E 歩く日", description: "E2E 歩く日の内容（E2E用）", target_audience: "運動を始めたい人", equipment: "なし",
+      genre: "diet", category: "cardio", duration_value: 4, duration_unit: "week", price: 1500,
+      status: :published, published_at: Time.current,
+      days: [ ProgramDay.new(position: 1, name: "Day1 歩く", meal_note: "朝：たんぱく質を多めに
+夜：野菜を中心に", exercises: [
+        ProgramExercise.new(position: 1, name: "ウォーキング", duration_minutes: 30, distance_km: 2.5),
+        ProgramExercise.new(position: 2, name: "スクワット（自重）", sets: 3, reps: "15")
+      ]) ]
+    )
+    seller.programs.create!(
+      title: "E2E ストレッチの日", description: "E2E ストレッチの日の内容（E2E用）", target_audience: "体をほぐしたい人",
+      equipment: "ヨガマット", genre: "health", category: "stretch", duration_value: 2, duration_unit: "week", price: 800,
+      status: :published, published_at: Time.current,
+      days: [ ProgramDay.new(position: 1, name: "Day1 全身", exercises: [
+        ProgramExercise.new(position: 1, name: "全身ストレッチ", duration_minutes: 10)
+      ]) ]
+    )
+    # A diet draft that meets every sale condition: the final confirmation with the D8 agreement (screenshots)
+    seller.programs.create!(
+      title: "E2E ダイエット下書き", description: "E2E ダイエット下書きの内容（E2E用）", target_audience: "運動を始めたい人",
+      equipment: "なし", genre: "diet", category: "diet_and_exercise", duration_value: 1, duration_unit: "month", price: 2000,
+      status: :draft,
+      days: [ ProgramDay.new(position: 1, name: "Day1", meal_note: "間食は果物にする", exercises: [
+        ProgramExercise.new(position: 1, name: "ジョギング", duration_minutes: 20, distance_km: 3)
+      ]) ]
+    )
+    # 段階3: a seller used only by the sales / payment flow (the buyer buys on the screen), so its amounts are exact
+    payout_seller = e2e_user("payout-seller@e2e.test", "E2E支払いの販売者", identity: true)
+    e2e_program(payout_seller, "E2E 支払いの日", 1999)
     # F6: a review by a user who has already withdrawn (shown as 退会したユーザー, no "投稿者を通報する")
     gone = e2e_user("gone@e2e.test", "E2E退会済みのレビュアー")
     arms = Program.find_by!(title: "E2E 腕の日")

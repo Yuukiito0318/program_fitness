@@ -11,6 +11,8 @@
 # - inquiry_management_access : reply / change status / assign / add notes to inquiries (viewing is open to every operator)
 # - refund_view_access     : view refund requests (list / detail)
 # - refund_decision_access : final decision (approve / reject) and registering 72h-exception requests (implies viewing)
+# - csv_export_access      : export the operator lists as CSV (4-1; personal columns only with personal_info_access too)
+# - payout_management_access : record payments to sellers (demo; viewing is open to every operator)
 # - operator_management_access : invite operators, change permissions, disable / enable, read the audit log (A1)
 # Permissions are changed on the operator screens (/admin/operators) or with `rails admin:permissions`.
 #
@@ -31,6 +33,8 @@ class AdminUser < ApplicationRecord
     "inquiry_management_access" => { label: "問い合わせ管理", description: "問い合わせへの返信・対応状況・担当者・内部メモを変更できます（閲覧は全員）。" },
     "refund_view_access" => { label: "返金申請の閲覧", description: "返金申請の一覧・詳細を見られます。" },
     "refund_decision_access" => { label: "返金申請の判断", description: "返金申請の承認・却下と、72時間経過後の例外申請の登録ができます（閲覧も含む）。" },
+    "csv_export_access" => { label: "CSV出力", description: "運営画面の一覧（ユーザー・商品・購入・販売履歴・返金審査・レビュー・通報・問い合わせ・決済・売上・支払い）を、今の絞り込みの条件のままCSVで出力できます。メールアドレスなどの個人情報の列は、個人情報の閲覧の権限もあるときだけ含みます。" },
+    "payout_management_access" => { label: "支払いの記録（デモ）", description: "販売者への支払いを「支払済み（デモ）」として記録できます（閲覧は全員）。" },
     "operator_management_access" => { label: "運営者管理", description: "運営者の招待・権限の変更・無効化・有効化と、運営操作履歴の閲覧ができます。" }
   }.freeze
 

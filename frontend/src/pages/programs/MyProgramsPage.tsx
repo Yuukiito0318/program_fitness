@@ -30,9 +30,14 @@ export function MyProgramsPage() {
     <>
       <div className="page-title-row">
         <h1>マイプログラム</h1>
-        <Link className="button small" to="/my/programs/new">
-          ＋ 新規作成
-        </Link>
+        <div className="title-actions">
+          <Link className="button secondary small" to="/sales">
+            売上
+          </Link>
+          <Link className="button small" to="/my/programs/new">
+            ＋ 新規作成
+          </Link>
+        </div>
       </div>
       <Alert kind="success">{flash}</Alert>
       <Alert kind="error">{error}</Alert>
@@ -56,6 +61,7 @@ export function MyProgramsPage() {
                 <span className="program-card-title">{p.title}</span>
               </div>
               <div className="tags">
+                <span className="tag genre-tag">{p.genre_label}</span>
                 {p.category && <span className="tag">{CATEGORY_LABELS[p.category]}</span>}
                 {formatDuration(p.duration_value, p.duration_unit) && (
                   <span className="tag">{formatDuration(p.duration_value, p.duration_unit)}</span>
@@ -68,7 +74,7 @@ export function MyProgramsPage() {
               </p>
               {p.admin_suspension ? (
                 <p className="hint admin-suspension-line">
-                  運営により停止中（{formatDateTime(p.admin_suspension.suspended_at)}）：{p.admin_suspension.reason}
+                  運営により{p.admin_suspension.label}（{formatDateTime(p.admin_suspension.suspended_at)}）：{p.admin_suspension.reason}
                 </p>
               ) : (
                 p.return_to_draft_blocked_reason && <p className="hint">{p.return_to_draft_blocked_reason}</p>

@@ -29,11 +29,15 @@ module Api
         file.tempfile.rewind
         current_user.avatar.attach(io: file.tempfile, filename: "avatar.#{EXTENSIONS[type]}", content_type: type,
                                    identify: false)
+        UserChangeEvent.record!(current_user, [ "avatar" ]) # 4-3: the item name and time only
         render json: { message: "プロフィール画像を登録しました。", user: user_json(current_user.reload) }
       end
 
       def destroy
-        current_user.avatar.purge if current_user.avatar.attached?
+        if current_user.avatar.attached?
+          current_user.avatar.purge
+          UserChangeEvent.record!(current_user, [ "avatar" ])
+        end
         render json: { message: "プロフィール画像を削除しました。", user: user_json(current_user.reload) }
       end
     end

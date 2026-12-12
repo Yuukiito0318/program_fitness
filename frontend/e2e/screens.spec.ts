@@ -1,6 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import {
-  acceptDialogs,
   adminLogin,
   ADMINS,
   expectNoOverflow,
@@ -64,7 +63,6 @@ test('user: purchase demo steps (konbini, no order is created)', async ({ page }
 })
 
 test('user: purchases, purchased view, training log, refund, review', async ({ page }, testInfo) => {
-  acceptDialogs(page)
   await login(page, USERS.buyer)
   await page.goto('/purchases')
   await capture(page, testInfo, 'user-20-purchase-history')
@@ -261,6 +259,109 @@ test('stage 1: email change form and legal pages', async ({ page }, testInfo) =>
   await capture(page, testInfo, 'user-54-email-change')
 })
 
+// 段階2：販売者ページ、ホームのおすすめ、検索の条件
+test('stage 2: seller page, recommended programs, search filters', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await expect(page.locator('#recommended').getByText(PROGRAMS.recommended)).toBeVisible()
+  await capture(page, testInfo, 'user-70-home-recommended')
+  await page.goto('/programs?category=hypertrophy&split_method=上下')
+  await expect(page.getByLabel('分割法')).toHaveValue('上下')
+  await capture(page, testInfo, 'user-71-search-filters')
+  await openPublicProgram(page, PROGRAMS.recommended)
+  await capture(page, testInfo, 'user-72-public-detail-seller-link')
+  await page.getByRole('link', { name: '販売者ページを見る' }).click()
+  await expect(page.locator('.seller-name')).toHaveText('E2E販売者')
+  await expect(page.locator('.review-item').first()).toBeVisible()
+  await capture(page, testInfo, 'user-73-seller-page')
+})
+
+test('stage 3: sales and payments', async ({ page }, testInfo) => {
+  await login(page, USERS.seller)
+  await page.goto('/sales')
+  await expect(page.locator('#sales-orders li').first()).toBeVisible()
+  await expect(page.getByText('デモのため、実際の支払いは行われません')).toBeVisible()
+  await capture(page, testInfo, 'user-80-sales')
+  await adminLogin(page, ADMINS.full)
+  for (const [path, name] of [['/admin/sales', 'admin-80-sales'], ['/admin/sales/payouts', 'admin-81-payouts']] as const) {
+    await page.goto(path)
+    await expect(page.locator('tr.admin-row').first()).toBeVisible()
+    await expect(page.getByText('デモのため、実際の支払いは行われません')).toBeVisible()
+    await capture(page, testInfo, name)
+  }
+  // Every button is at least 44px high
+  for (const b of await page.locator('main').getByRole('button').all()) {
+    expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  }
+})
+
+test('stage 4: dashboard, CSV button and user filters, change history, program restriction, announcement period', async ({ page }, testInfo) => {
+  await adminLogin(page, ADMINS.full)
+  await page.goto('/admin')
+  await expect(page.locator('#dashboard-users')).toBeVisible()
+  await expect(page.locator('#dashboard-transactions')).toBeVisible()
+  await capture(page, testInfo, 'admin-100-dashboard')
+
+  await page.goto('/admin/users?identity=verified')
+  await expect(page.getByRole('button', { name: /CSV/ })).toBeVisible()
+  await capture(page, testInfo, 'admin-101-users-csv-filters')
+
+  await page.goto(`/admin/users?q=${encodeURIComponent(USERS.history)}`)
+  await page.getByRole('link', { name: 'E2E変更履歴' }).first().click()
+  await expect(page.locator('#change-history')).toBeVisible()
+  await capture(page, testInfo, 'admin-102-user-change-history')
+
+  await page.goto('/admin/programs')
+  await page.getByRole('link', { name: PROGRAMS.back }).click()
+  await page.getByRole('radio', { name: /^公開終了/ }).check()
+  await expect(page.getByRole('button', { name: '公開終了にする' })).toBeVisible()
+  await capture(page, testInfo, 'admin-103-program-restriction')
+
+  await page.goto('/admin/announcements')
+  await page.getByRole('link', { name: 'E2E：予約したお知らせ' }).click()
+  await expect(page.locator('.announcement-admin-meta')).toContainText('予約中')
+  await capture(page, testInfo, 'admin-104-announcement-scheduled')
+})
+
+test('diet / health programs: search by genre, notice, purchase conditions, editor, final agreement, records, admin', async ({ page }, testInfo) => {
+  await page.goto('/programs?genre=diet')
+  await expect(page.locator('.program-card .genre-tag').first()).toHaveText('ダイエット')
+  await capture(page, testInfo, 'user-100-search-genre')
+  await openPublicProgram(page, PROGRAMS.walk)
+  await expect(page.locator('.wellness-notice')).toBeVisible()
+  await capture(page, testInfo, 'user-101-public-detail-wellness')
+
+  await login(page, USERS.beginner)
+  await openPublicProgram(page, PROGRAMS.walk)
+  await page.getByRole('link', { name: '購入手続きを体験する（デモ）' }).click()
+  await expect(page.getByText('✓ 購入条件（18歳以上）を満たしています。')).toBeVisible()
+  await capture(page, testInfo, 'user-102-checkout-wellness')
+  await openPurchase(page, 'E2E ダイエット新作')
+  await expect(page.locator('.meal-note')).toBeVisible()
+  await capture(page, testInfo, 'user-103-purchased-wellness')
+  await page.goto('/training')
+  await expect(page.locator('.training-log .meal-note').first()).toBeVisible()
+  await capture(page, testInfo, 'user-104-training-log-meal')
+  await page.goto('/training/new')
+  await page.getByLabel('プログラム').selectOption({ label: 'E2E ダイエット新作' })
+  await page.getByRole('button', { name: /ウォーキング/ }).click()
+  await capture(page, testInfo, 'user-105-training-log-time-distance')
+
+  await login(page, USERS.seller)
+  await page.goto('/my/programs/new')
+  await page.getByLabel('ジャンル').selectOption('health')
+  await capture(page, testInfo, 'seller-100-editor-genre')
+  await page.goto('/my/programs')
+  await page.getByRole('link', { name: 'E2E ダイエット下書き' }).first().click()
+  await page.getByRole('link', { name: '販売開始の最終確認へ' }).click()
+  await expect(page.getByText('効果を断定する表現（「必ず痩せる」「病気が治る」など）を使っていません')).toBeVisible()
+  await capture(page, testInfo, 'seller-101-sale-confirm-no-claims')
+
+  await adminLogin(page, ADMINS.full)
+  await page.goto('/admin/programs?genre=diet')
+  await expect(page.locator('tr.admin-row').first()).toBeVisible()
+  await capture(page, testInfo, 'admin-110-programs-genre')
+})
+
 test('hamburger menus opened (375px only)', async ({ page }, testInfo) => {
   test.skip(!isMobile(testInfo), 'the hamburger menu appears only at 900px and below')
   await login(page, USERS.buyer)
@@ -270,4 +371,68 @@ test('hamburger menus opened (375px only)', async ({ page }, testInfo) => {
   await adminLogin(page, ADMINS.full)
   await page.getByRole('button', { name: 'メニューを開く' }).click()
   await capture(page, testInfo, 'admin-90-menu-open')
+})
+
+test('confirmation dialog opened (a danger action and a normal action)', async ({ page }, testInfo) => {
+  await login(page, USERS.buyer)
+  await page.goto('/purchases')
+  await page.locator('.purchase-card', { hasText: PROGRAMS.legs }).getByRole('link', { name: /返金/ }).click()
+  await page.getByLabel('返金理由（必須）').fill('E2E：確認ダイアログのスクリーンショット')
+  await page.getByRole('button', { name: '返金を申請する' }).click()
+  const dialog = page.getByRole('dialog', { name: '返金を申請しますか？' })
+  await expect(dialog).toBeVisible()
+  await capture(page, testInfo, 'user-60-confirm-dialog-danger')
+  await dialog.getByRole('button', { name: 'キャンセル' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '返金申請' })).toBeVisible() // nothing was sent
+
+  await adminLogin(page, ADMINS.full)
+  await page.goto('/admin/users?q=E2E購入者')
+  await page.getByRole('link', { name: 'E2E購入者' }).first().click()
+  await page.getByLabel('利用者向けの停止理由（必須）').fill('E2E：確認ダイアログのスクリーンショット')
+  await page.getByRole('button', { name: 'アカウントを停止する' }).click()
+  const adminDialog = page.getByRole('dialog', { name: 'このユーザーのアカウントを停止しますか？' })
+  await expect(adminDialog).toBeVisible()
+  await capture(page, testInfo, 'admin-60-confirm-dialog')
+  await adminDialog.getByRole('button', { name: 'キャンセル' }).click()
+  await expect(adminDialog).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'アカウントを停止する' })).toBeVisible() // not suspended
+})
+
+test('admin side menu (1280px only): grouped, current screen highlighted, items follow the permissions', async ({ page }, testInfo) => {
+  test.skip(isMobile(testInfo), 'the side menu appears only above 900px')
+  await adminLogin(page, ADMINS.full)
+  await expect(page.getByRole('button', { name: 'メニューを開く' })).toBeHidden()
+  const menu = page.locator('#admin-menu')
+  const box = await menu.boundingBox()
+  expect(box?.x).toBe(0)
+  expect(box?.width).toBeLessThan(300)
+  const nav = page.getByRole('navigation', { name: '運営メニュー' })
+  for (const group of ['概要', 'ユーザー・商品', '取引・返金', '対応', '配信', '運営者']) {
+    await expect(nav.getByRole('group', { name: group })).toBeVisible()
+  }
+  await expect(nav.getByRole('link', { name: 'ダッシュボード' })).toHaveClass(/active/)
+  await nav.getByRole('link', { name: 'ユーザー管理' }).click()
+  await expect(nav.getByRole('link', { name: 'ユーザー管理' })).toHaveClass(/active/)
+  await expect(nav.getByRole('link', { name: 'ダッシュボード' })).not.toHaveClass(/active/)
+  await expect(page.locator('.admin-account').getByText('E2E運営（全権限）')).toBeVisible()
+  await capture(page, testInfo, 'admin-91-side-menu')
+
+  // A short screen: only the menu list scrolls, the account area stays visible at the foot
+  await page.setViewportSize({ width: 1280, height: 480 })
+  const scrolls = await nav.evaluate((el) => el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto')
+  expect(scrolls).toBe(true)
+  await expect(page.locator('.admin-account').getByRole('button', { name: 'ログアウト' })).toBeInViewport()
+  await page.setViewportSize({ width: 1280, height: 800 })
+
+  // An operator without permissions: no 返金審査・お問い合わせ, and no 運営者 group at all (not even its heading)
+  await page.context().clearCookies()
+  await adminLogin(page, ADMINS.limited)
+  await expect(nav.getByRole('link', { name: 'ユーザー管理' })).toBeVisible()
+  await expect(nav.getByRole('link', { name: '返金審査' })).toHaveCount(0)
+  await expect(nav.getByRole('link', { name: 'お問い合わせ' })).toHaveCount(0)
+  await expect(nav.getByRole('link', { name: '運営者管理' })).toHaveCount(0)
+  await expect(nav.getByRole('group', { name: '運営者' })).toHaveCount(0)
+  await expect(nav.getByText('運営者', { exact: true })).toHaveCount(0)
+  await capture(page, testInfo, 'admin-92-side-menu-limited')
 })

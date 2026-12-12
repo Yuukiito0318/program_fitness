@@ -4,6 +4,7 @@ import { Alert, Field } from '../../components/Form'
 import { api, ApiError, apiUrl, type FieldErrors } from '../../lib/api'
 import type { WithdrawalInfo, WithdrawalResult } from '../../types/withdrawal'
 import './withdrawal.css'
+import { useConfirm } from '../../components/confirm'
 
 const TRAINING_LOG_CSV_URL = apiUrl('/api/my/training_logs/export')
 
@@ -11,6 +12,7 @@ const TRAINING_LOG_CSV_URL = apiUrl('/api/my/training_logs/export')
 // パスワードの再入力と最終確認。退会するとすべての端末でログアウトされる。
 // The server checks everything again (password, refund reviews); no refund or refund request is made.
 export function WithdrawalPage() {
+  const confirm = useConfirm()
   const navigate = useNavigate()
   const [info, setInfo] = useState<WithdrawalInfo | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -29,7 +31,7 @@ export function WithdrawalPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!window.confirm('退会しますか？\nすべての端末でログアウトされ、ログインできなくなります。この操作は取り消せません。')) return
+    if (!(await confirm({ message: '退会しますか？\nすべての端末でログアウトされ、ログインできなくなります。この操作は取り消せません。', confirmLabel: '退会する', danger: true }))) return
     setSending(true)
     setErrors({})
     setMessage('')
@@ -98,7 +100,7 @@ export function WithdrawalPage() {
             )}
           </li>
           {info.admin_suspended_programs_count > 0 && (
-            <li>運営により停止中のプログラム（{info.admin_suspended_programs_count}件）は、運営停止中のまま残ります。</li>
+            <li>運営により非公開・販売停止・公開終了になっているプログラム（{info.admin_suspended_programs_count}件）は、そのまま残ります。</li>
           )}
           <li>
             すでに購入した方は、購入時点の内容を引き続き閲覧・記録できます。販売者の名前は「退会したユーザー」と表示されます。

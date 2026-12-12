@@ -1,18 +1,18 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Alert, Field, SelectField } from '../../components/Form'
-import { api, ApiError } from '../../lib/api'
+import { useLatestQuery } from '../../lib/useLatestQuery'
 import { formatPrice } from '../../types/program'
 import { REFUND_STATUS_BADGE, REFUND_STATUS_LABELS } from '../../types/refund'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import type { AdminRefundListResponse } from '../types'
+import { CsvExportButton } from '../components/CsvExportButton'
 import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
 const KEYS = ['status', 'program', 'buyer', 'seller', 'requested_from', 'requested_to', 'exception'] as const
 type Filters = Record<(typeof KEYS)[number], string>
 const readFilters = (p: URLSearchParams) => Object.fromEntries(KEYS.map((k) => [k, p.get(k) ?? ''])) as Filters
-type Result = { key: string; data?: AdminRefundListResponse; error?: string }
 
 // 返金審査（デモ）一覧：状態・期間・プログラム・購入者・販売者で検索
 export function AdminRefundListPage() {
@@ -20,15 +20,7 @@ export function AdminRefundListPage() {
   const [params, setParams] = useSearchParams()
   const key = params.toString()
   const [form, setForm] = useState<Filters>(() => readFilters(params))
-  const [result, setResult] = useState<Result | null>(null)
-  const loading = result?.key !== key
-
-  useEffect(() => {
-    api
-      .get<AdminRefundListResponse>(`/api/admin/refund_requests${key ? `?${key}` : ''}`)
-      .then((data) => setResult({ key, data }))
-      .catch((e: unknown) => setResult({ key, error: e instanceof ApiError ? e.message : '読み込みに失敗しました。' }))
-  }, [key])
+  const { result, loading } = useLatestQuery<AdminRefundListResponse>(`/api/admin/refund_requests${key ? `?${key}` : ''}`)
 
   const apply = (filters: Filters, page = 1) => {
     const next = new URLSearchParams()
@@ -115,6 +107,7 @@ export function AdminRefundListPage() {
       </form>
 
       <Alert kind="error">{result?.error}</Alert>
+      <CsvExportButton path="/api/admin/refund_requests" query={key} name="refund_requests" />
       <div className="result-head">
         <span>{loading ? '読み込み中…' : data ? `${data.total}件` : ''}</span>
         <span className="muted">申請日時の新しい順</span>

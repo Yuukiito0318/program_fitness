@@ -1,25 +1,15 @@
-import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Alert, SelectField } from '../../components/Form'
 import { NewsList } from '../../components/NewsList'
-import { api, ApiError } from '../../lib/api'
+import { useLatestQuery } from '../../lib/useLatestQuery'
 import { NEWS_CATEGORY_LABELS, type NewsListResponse } from '../../types/news'
 
-type Result = { key: string; data?: NewsListResponse; error?: string }
 
 // ニュース一覧（公開中のみ）。カテゴリー・掲載月で探せる（仕様：カテゴリー・掲載日で探せる）
 export function NewsListPage() {
   const [params, setParams] = useSearchParams()
   const key = params.toString()
-  const [result, setResult] = useState<Result | null>(null)
-  const loading = result?.key !== key
-
-  useEffect(() => {
-    api
-      .get<NewsListResponse>(`/api/news${key ? `?${key}` : ''}`)
-      .then((data) => setResult({ key, data }))
-      .catch((e: unknown) => setResult({ key, error: e instanceof ApiError ? e.message : '読み込みに失敗しました。' }))
-  }, [key])
+  const { result, loading } = useLatestQuery<NewsListResponse>(`/api/news${key ? `?${key}` : ''}`)
 
   const update = (name: 'category' | 'month' | 'page', value: string) => {
     const next = new URLSearchParams(params)

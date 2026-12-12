@@ -1,33 +1,25 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Alert, Field, SelectField } from '../../components/Form'
-import { api, ApiError } from '../../lib/api'
-import { formatPrice, STATUS_BADGE } from '../../types/program'
+import { useLatestQuery } from '../../lib/useLatestQuery'
+import { formatPrice, genreOptions, STATUS_BADGE } from '../../types/program'
 import { useAdminAuth } from '../auth/AdminAuthContext'
 import { formatDateTime } from '../format'
 import type { AdminProgramListResponse } from '../types'
+import { CsvExportButton } from '../components/CsvExportButton'
 import { AdminEmptyRow, AdminRow, AdminTable } from '../AdminTable'
 
-const KEYS = ['q', 'seller', 'seller_id', 'status', 'price_min', 'price_max', 'created_from', 'created_to', 'published_from', 'published_to'] as const
+const KEYS = ['q', 'seller', 'seller_id', 'status', 'genre', 'price_min', 'price_max', 'created_from', 'created_to', 'published_from', 'published_to'] as const
 type Filters = Record<(typeof KEYS)[number], string>
 const readFilters = (p: URLSearchParams) => Object.fromEntries(KEYS.map((k) => [k, p.get(k) ?? ''])) as Filters
-type Result = { key: string; data?: AdminProgramListResponse; error?: string }
 
-// 商品管理：販売中・販売停止中・運営停止中のプログラム（下書きは含まない）の検索
+// 商品管理：販売中・販売停止中・運営の非公開・販売停止・公開終了のプログラム（下書きは含まない）の検索
 export function AdminProgramListPage() {
   const { admin } = useAdminAuth()
   const [params, setParams] = useSearchParams()
   const key = params.toString()
   const [form, setForm] = useState<Filters>(() => readFilters(params))
-  const [result, setResult] = useState<Result | null>(null)
-  const loading = result?.key !== key
-
-  useEffect(() => {
-    api
-      .get<AdminProgramListResponse>(`/api/admin/programs${key ? `?${key}` : ''}`)
-      .then((data) => setResult({ key, data }))
-      .catch((e: unknown) => setResult({ key, error: e instanceof ApiError ? e.message : '読み込みに失敗しました。' }))
-  }, [key])
+  const { result, loading } = useLatestQuery<AdminProgramListResponse>(`/api/admin/programs${key ? `?${key}` : ''}`)
 
   const apply = (filters: Filters, page = 1) => {
     const next = new URLSearchParams()
@@ -47,7 +39,7 @@ export function AdminProgramListPage() {
   return (
     <>
       <h1>商品管理</h1>
-      <p className="hint">販売中・販売停止中・運営停止中のプログラムを確認できます（下書きは表示しません）。不適切なプログラムは、詳細から理由を記録して運営停止にできます。</p>
+      <p className="hint">販売中・販売停止中と、運営が非公開・販売停止・公開終了にしたプログラムを確認できます（下書きは表示しません）。不適切なプログラムは、詳細から理由を記録して運営停止にできます。</p>
 
       {sellerId && (
         <div className="alert alert-info">
@@ -65,7 +57,9 @@ export function AdminProgramListPage() {
         <Field label={showEmail ? '販売者（ニックネーム・メール・#ID）' : '販売者（ニックネーム・#ID）'} name="seller" type="search" maxLength={100}
           value={form.seller} onChange={(e) => setForm({ ...form, seller: e.target.value })} />
         <SelectField label="状態" name="status" value={form.status} placeholder="すべて" onChange={(e) => setForm({ ...form, status: e.target.value })}
-          options={[{ value: 'published', label: '販売中' }, { value: 'suspended', label: '販売停止中' }, { value: 'admin_suspended', label: '運営停止中' }]} />
+          options={[{ value: 'published', label: '販売中' }, { value: 'suspended', label: '販売停止中' }, { value: 'admin_hidden', label: '非公開（運営）' }, { value: 'admin_suspended', label: '販売停止（運営）' }, { value: 'admin_ended', label: '公開終了（運営）' }]} />
+        <SelectField label="ジャンル" name="genre" value={form.genre} placeholder="すべて" onChange={(e) => setForm({ ...form, genre: e.target.value })}
+          options={genreOptions()} />
         <Field label="価格（下限・円）" name="price_min" inputMode="numeric" value={form.price_min} onChange={(e) => setForm({ ...form, price_min: e.target.value })} />
         <Field label="価格（上限・円）" name="price_max" inputMode="numeric" value={form.price_max} onChange={(e) => setForm({ ...form, price_max: e.target.value })} />
         <Field label="登録日（から）" name="created_from" type="date" value={form.created_from} onChange={(e) => setForm({ ...form, created_from: e.target.value })} />
@@ -83,13 +77,14 @@ export function AdminProgramListPage() {
       </form>
 
       <Alert kind="error">{result?.error}</Alert>
+      <CsvExportButton path="/api/admin/programs" query={key} name="programs" />
       <div className="result-head">
         <span>{loading ? '読み込み中…' : data ? `${data.total}件` : ''}</span>
         <span className="muted">登録日時の新しい順</span>
       </div>
 
       {data && (
-        <AdminTable headers={['状態', 'プログラム', '販売者', '価格', '購入者', '登録日時', '販売開始']} loading={loading}>
+        <AdminTable headers={['状態', 'プログラム', 'ジャンル', '販売者', '価格', '購入者', '登録日時', '販売開始']} loading={loading}>
               {data.programs.map((p) => (
                 <AdminRow key={p.id}>
                   <td>
@@ -99,6 +94,7 @@ export function AdminProgramListPage() {
                     <Link to={`/admin/programs/${p.id}`}>{p.title}</Link>
                     <div className="muted">#{p.id}</div>
                   </td>
+                  <td>{p.genre_label}</td>
                   <td className="break">
                     {p.seller.nickname ?? '（未設定）'} #{p.seller.id}
                     {showEmail && p.seller.email_address && <div className="muted">{p.seller.email_address}</div>}

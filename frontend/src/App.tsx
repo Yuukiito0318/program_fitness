@@ -31,7 +31,9 @@ import { TrainingLogListPage } from './pages/training/TrainingLogListPage'
 import { PurchaseDetailPage } from './pages/purchases/PurchaseDetailPage'
 import { PurchaseListPage } from './pages/purchases/PurchaseListPage'
 import { RefundRequestPage } from './pages/purchases/RefundRequestPage'
+import { SellerPage } from './pages/sellers/SellerPage'
 import { SalesRefundDetailPage } from './pages/sales/SalesRefundDetailPage'
+import { SalesPage } from './pages/sales/SalesPage'
 import { SalesRefundListPage } from './pages/sales/SalesRefundListPage'
 import { MyReportsPage } from './pages/reports/MyReportsPage'
 import { ConfirmEmailChangePage } from './pages/ConfirmEmailChangePage'
@@ -105,6 +107,8 @@ function App() {
         <Route path="purchases" element={<RequireAuth><PurchaseListPage /></RequireAuth>} />
         <Route path="purchases/:id" element={<RequireAuth><PurchaseDetailPage /></RequireAuth>} />
         <Route path="purchases/:id/refund" element={<RequireAuth><RefundRequestPage /></RequireAuth>} />
+        {/* 売上（販売者・デモ） */}
+        <Route path="sales" element={<RequireAuth><SalesPage /></RequireAuth>} />
         {/* Seller side: refund requests for programs the user sold */}
         <Route path="sales/refunds" element={<RequireAuth><SalesRefundListPage /></RequireAuth>} />
         <Route path="sales/refunds/:id" element={<RequireAuth><SalesRefundDetailPage /></RequireAuth>} />
@@ -125,6 +129,9 @@ function App() {
         {/* Checkout DEMO (login required): no real payment; inputs are never sent or stored. On completion only the
             program id and payment method are sent to create a demo order (development only). See src/demo/checkout */}
         <Route path="programs/:id/purchase-demo" element={<RequireAuth><DemoCheckoutPage /></RequireAuth>} />
+
+        {/* 販売者ページ（公開。:publicId は users.public_id） */}
+        <Route path="sellers/:publicId" element={<SellerPage />} />
 
         {/* News (published only; login not required) */}
         <Route path="news" element={<NewsListPage />} />

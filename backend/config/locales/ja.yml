@@ -16,6 +16,12 @@ ja:
       review: レビュー
       report: 通報
     attributes:
+      announcement:
+        title: タイトル
+        body: 本文
+        audience: 配信対象
+        starts_at: 配信開始日時
+        ends_at: 配信終了日時
       report:
         target_kind: 通報の対象
         reason_category: 理由の種類
@@ -34,7 +40,11 @@ ja:
       training_log:
         trained_on: トレーニング日
         note: メモ
+        meal_note: 食事のメモ
         exercises: 種目
+      training_log_exercise:
+        duration_minutes: 時間（分）
+        distance_km: 距離（km）
       inquiry:
         category: お問い合わせの種類
         subject: 件名
@@ -68,6 +78,7 @@ ja:
         description: プログラムの内容
         target_audience: 対象者
         equipment: 必要な器具
+        genre: ジャンル
         category: 区分
         duration_value: 期間
         duration_unit: 期間の単位
@@ -77,6 +88,7 @@ ja:
       program_day:
         name: トレーニング日の名前
         note: メモ
+        meal_note: 食事のメモ
         position: 順番
       program_exercise:
         name: 種目名
@@ -85,6 +97,8 @@ ja:
         weight: 重量
         rest: 休憩
         note: メモ
+        duration_minutes: 時間（分）
+        distance_km: 距離（km）
         position: 順番
       user:
         email_address: メールアドレス
@@ -108,9 +122,15 @@ ja:
           attributes:
             duration_value:
               out_of_range: は%{min}〜%{max}%{unit}の範囲で入力してください
+            category:
+              genre_mismatch: が「%{genre}」の区分ではありません。ジャンルに合わせて選び直してください
           too_many_days: トレーニング日は%{count}日までです
         program_day:
           too_many_exercises: 種目は1日%{count}種目までです
+        program_exercise:
+          attributes:
+            distance_km:
+              too_many_decimals: は小数点以下2桁までで入力してください
         favorite:
           attributes:
             program:

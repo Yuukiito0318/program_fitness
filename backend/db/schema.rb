@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_000100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -102,6 +102,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
     t.datetime "password_set_at"
     t.text "disabled_reason"
     t.datetime "password_reset_sent_at"
+    t.boolean "payout_management_access", default: false, null: false
+    t.boolean "csv_export_access", default: false, null: false
     t.index ["email_address"], name: "index_admin_users_on_email_address", unique: true
     t.index ["invited_by_id"], name: "index_admin_users_on_invited_by_id"
   end
@@ -131,6 +133,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
     t.datetime "retracted_at"
     t.bigint "retracted_by_id"
     t.text "retraction_reason"
+    t.string "audience", default: "all", null: false
+    t.datetime "starts_at"
+    t.datetime "ends_at"
     t.index ["created_by_id"], name: "index_announcements_on_created_by_id"
     t.index ["retracted_by_id"], name: "index_announcements_on_retracted_by_id"
     t.index ["status", "published_at"], name: "index_announcements_on_status_and_published_at"
@@ -247,6 +252,32 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
     t.index ["user_id"], name: "index_notifications_on_user_id"
   end
 
+  create_table "payout_items", force: :cascade do |t|
+    t.bigint "payout_id", null: false
+    t.bigint "demo_program_access_id", null: false
+    t.integer "price", null: false
+    t.integer "platform_fee", null: false
+    t.integer "seller_amount", null: false
+    t.datetime "created_at", null: false
+    t.index ["demo_program_access_id"], name: "index_payout_items_on_demo_program_access_id", unique: true
+    t.index ["payout_id"], name: "index_payout_items_on_payout_id"
+  end
+
+  create_table "payouts", force: :cascade do |t|
+    t.bigint "seller_id", null: false
+    t.bigint "recorded_by_id", null: false
+    t.date "week_start", null: false
+    t.date "week_end", null: false
+    t.integer "amount", null: false
+    t.integer "orders_count", null: false
+    t.datetime "paid_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["paid_at", "id"], name: "index_payouts_on_paid_at_and_id"
+    t.index ["recorded_by_id"], name: "index_payouts_on_recorded_by_id"
+    t.index ["seller_id"], name: "index_payouts_on_seller_id"
+  end
+
   create_table "program_days", force: :cascade do |t|
     t.bigint "program_id", null: false
     t.integer "position", null: false
@@ -254,6 +285,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
     t.text "note"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "meal_note"
     t.index ["program_id", "position"], name: "index_program_days_on_program_id_and_position"
     t.index ["program_id"], name: "index_program_days_on_program_id"
   end
@@ -269,6 +301,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
     t.text "note"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "duration_minutes"
+    t.decimal "distance_km", precision: 5, scale: 2
     t.index ["program_day_id", "position"], name: "index_program_exercises_on_program_day_id_and_position"
     t.index ["program_day_id"], name: "index_program_exercises_on_program_day_id"
   end
@@ -303,6 +337,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.datetime "published_at"
+    t.string "genre", default: "training", null: false
+    t.index ["genre"], name: "index_programs_on_genre"
     t.index ["status", "published_at"], name: "index_programs_on_status_and_published_at"
     t.index ["user_id", "updated_at"], name: "index_programs_on_user_id_and_updated_at"
     t.index ["user_id"], name: "index_programs_on_user_id"
@@ -571,6 +607,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
     t.jsonb "sets", default: [], null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "duration_minutes"
+    t.decimal "distance_km", precision: 5, scale: 2
     t.index ["exercise_name"], name: "index_training_log_exercises_on_exercise_name"
     t.index ["training_log_id"], name: "index_training_log_exercises_on_training_log_id"
   end
@@ -582,9 +620,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
     t.string "note"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.text "meal_note"
     t.index ["demo_program_access_id"], name: "index_training_logs_on_demo_program_access_id"
     t.index ["user_id", "trained_on"], name: "index_training_logs_on_user_id_and_trained_on"
     t.index ["user_id"], name: "index_training_logs_on_user_id"
+  end
+
+  create_table "user_change_events", force: :cascade do |t|
+    t.bigint "user_id", null: false
+    t.string "fields", default: [], null: false, array: true
+    t.datetime "created_at", null: false
+    t.index ["user_id", "created_at"], name: "index_user_change_events_on_user_id_and_created_at"
+    t.index ["user_id"], name: "index_user_change_events_on_user_id"
   end
 
   create_table "users", force: :cascade do |t|
@@ -641,6 +688,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
   add_foreign_key "news_articles", "admin_users", column: "created_by_id"
   add_foreign_key "news_articles", "admin_users", column: "updated_by_id"
   add_foreign_key "notifications", "users", on_delete: :cascade
+  add_foreign_key "payout_items", "demo_program_accesses"
+  add_foreign_key "payout_items", "payouts"
+  add_foreign_key "payouts", "admin_users", column: "recorded_by_id"
+  add_foreign_key "payouts", "users", column: "seller_id"
   add_foreign_key "program_days", "programs", on_delete: :cascade
   add_foreign_key "program_exercises", "program_days", on_delete: :cascade
   add_foreign_key "program_status_events", "admin_users"
@@ -675,5 +726,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_07_000200) do
   add_foreign_key "training_log_exercises", "training_logs", on_delete: :cascade
   add_foreign_key "training_logs", "demo_program_accesses"
   add_foreign_key "training_logs", "users", on_delete: :cascade
+  add_foreign_key "user_change_events", "users"
   add_foreign_key "users", "admin_users", column: "withdrawn_by_id"
 end

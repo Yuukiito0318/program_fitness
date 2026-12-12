@@ -8,6 +8,8 @@ module TrainingProgramJson
       json = {
         access_id: access.id,
         title: access.title,
+        genre: access.genre, # D1 (older snapshots = 筋トレ)
+        genre_label: access.genre_label,
         recordable: access.recordable?,
         # Not a real purchase: development-only stand-in (see DemoProgramAccess).
         access_kind: "dev_demo",
@@ -19,7 +21,10 @@ module TrainingProgramJson
         days: access.days.map do |day|
           {
             name: day["name"],
-            exercises: Array(day["exercises"]).map { |ex| ex.slice("key", "name", "sets", "reps", "weight") }
+            meal_note: day["meal_note"],
+            exercises: Array(day["exercises"]).map do |ex|
+              ex.slice("key", "name", "sets", "reps", "weight", "duration_minutes", "distance_km")
+            end
           }
         end
       )

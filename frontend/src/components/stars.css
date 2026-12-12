@@ -2,7 +2,7 @@
 .stars {
   display: inline-flex;
   gap: 1px;
-  color: var(--border);
+  color: var(--color-border-strong);
   font-size: 1rem;
   line-height: 1;
   white-space: nowrap;
@@ -13,7 +13,7 @@
 }
 
 .stars .star.on {
-  color: #e0a400;
+  color: var(--color-star);
 }
 
 .star-input {
@@ -30,13 +30,13 @@
   justify-content: center;
   min-width: 44px;
   min-height: 44px;
-  color: var(--border);
+  color: var(--color-border-strong);
   font-size: 1.75rem;
   cursor: pointer;
 }
 
 .star-input label.on {
-  color: #e0a400;
+  color: var(--color-star);
 }
 
 /* More specific than ".field input { width: 100%; min-height: 44px; padding }" (App.css), which otherwise
@@ -54,9 +54,9 @@
 }
 
 .star-input label:focus-within {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--color-focus);
   outline-offset: -2px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .star-input.invalid {
@@ -88,8 +88,8 @@
 
 .review-wait {
   padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--bg);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
   border: 1px solid var(--border);
   font-weight: 600;
 }

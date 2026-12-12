@@ -18,7 +18,7 @@ namespace :dev do
     dev_only!
     program = Program.find_by(id: ENV["ID"]) or abort "ID=<プログラムID> を指定してください。"
     abort "すでに販売中です: ##{program.id} #{program.title}" if program.published?
-    abort "運営停止中のプログラムは変更できません（運営画面で解除してください）: ##{program.id}" if program.admin_suspended?
+    abort "運営の非公開・販売停止・公開終了のプログラムは変更できません: ##{program.id}" if program.admin_locked?
     if program.missing_items.any?
       abort "未入力の項目があるため公開できません: #{program.missing_items.join('、')}"
     end
@@ -32,7 +32,7 @@ namespace :dev do
     dev_only!
     program = Program.find_by(id: ENV["ID"]) or abort "ID=<プログラムID> を指定してください。"
     abort "すでに下書きです: ##{program.id} #{program.title}" if program.draft?
-    abort "運営停止中のプログラムは変更できません（運営画面で解除してください）: ##{program.id}" if program.admin_suspended?
+    abort "運営の非公開・販売停止・公開終了のプログラムは変更できません: ##{program.id}" if program.admin_locked?
     abort "購入者（デモ注文）がいるため、下書きに戻せません: ##{program.id} #{program.title}" if program.has_buyers?
 
     program.change_status_by_dev_command!("draft", published_at: nil)

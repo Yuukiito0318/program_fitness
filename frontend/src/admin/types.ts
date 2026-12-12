@@ -15,8 +15,70 @@ export type AdminAccount = {
   refund_view_access: boolean
   /** Can approve / reject refund requests and register 72h-exception requests */
   refund_decision_access: boolean
+  /** Can export the operator lists as CSV (4-1) */
+  csv_export_access: boolean
+  /** Can record payments to sellers (demo) */
+  payout_management_access: boolean
   /** Can invite operators, change permissions, disable / enable them and read the audit log (A1) */
   operator_management_access: boolean
+}
+
+export type AdminSalesUserRef = { id: number; nickname: string | null; email_address?: string | null }
+
+/** 決済・売上・支払い: orders (GET /api/admin/sales) */
+export type AdminSalesResponse = {
+  orders: {
+    id: number
+    order_number: string
+    purchased_at: string
+    program_title: string
+    seller: AdminSalesUserRef | null
+    payment_method_label: string
+    price: number
+    platform_fee: number
+    seller_share: number
+    payout_status: import('../types/sales').PayoutStatus
+    payout_status_label: string
+    paid_at: string | null
+    refunded_after_payment: boolean
+  }[]
+  totals: { price: number; platform_fee: number; seller_share: number }
+  total: number
+  page: number
+  per_page: number
+  total_pages: number
+}
+
+export type AdminPayoutTarget = {
+  seller: AdminSalesUserRef
+  week_start: string
+  week_end: string
+  payment_date: string
+  /** The payment day has come, so it can be recorded */
+  due: boolean
+  amount: number
+  order_ids: number[]
+}
+
+/** 決済・売上・支払い: weekly payments (GET /api/admin/payouts) */
+export type AdminPayoutsResponse = {
+  schedule: string
+  can_record: boolean
+  targets: AdminPayoutTarget[]
+  payouts: {
+    id: number
+    seller: AdminSalesUserRef
+    week_start: string
+    week_end: string
+    orders_count: number
+    amount: number
+    paid_at: string
+    recorded_by: string
+  }[]
+  total: number
+  page: number
+  per_page: number
+  total_pages: number
 }
 
 type RefundUserRef = { id: number; nickname: string | null; email_address?: string }
@@ -71,7 +133,7 @@ export const ORDER_VIEWING_LABELS: Record<OrderViewingState, string> = {
   viewable: '閲覧可',
   blocked_refund_review: '返金審査中のため停止',
   blocked_refunded: '返金完了で停止',
-  blocked_admin_suspended: '運営停止のため停止',
+  blocked_admin_suspended: '運営の販売停止のため停止',
   revoked: '取り消し済み',
 }
 
@@ -123,6 +185,9 @@ export type AdminProgramSummary = {
   status: import('../types/program').ProgramStatus
   status_label: string
   price: number | null
+  /** ダイエット・健康系 D1 */
+  genre: import('../types/program').ProgramGenre
+  genre_label: string
   category: import('../types/program').ProgramCategory | null
   seller: RefundUserRef
   buyers_count: number
@@ -137,9 +202,12 @@ export type AdminProgramDetail = AdminProgramSummary & {
   duration_value: number | null
   duration_unit: import('../types/program').DurationUnit | null
   split_method: string | null
-  days: { name: string; note: string | null; exercises: import('../types/program').ProgramExercise[] }[]
+  days: { name: string; note: string | null; meal_note?: string | null; exercises: import('../types/program').ProgramExercise[] }[]
   can_suspend: boolean
   can_unsuspend: boolean
+  /** 4-4: the current restriction (hide / stop / end) or null */
+  restriction: 'hide' | 'stop' | 'end' | null
+  restrictions: { kind: 'hide' | 'stop' | 'end'; label: string; buyers_can_view: boolean; releasable: boolean }[]
   history: { from: import('../types/program').ProgramStatus; to: import('../types/program').ProgramStatus; actor: string; reason: string | null; created_at: string }[]
   personal_info_visible: boolean
 }
@@ -173,6 +241,9 @@ export type AdminOrderDetail = AdminOrderSummary & {
     id: number | null
     deleted: boolean
     title: string
+    /** D1: the purchase-time genre (older orders = training) */
+    genre: import('../types/program').ProgramGenre
+    genre_label: string
     category: import('../types/program').ProgramCategory | null
     /** Missing (undefined) for demo orders created before these were added to the snapshot */
     duration_value?: number | null
@@ -345,7 +416,7 @@ export type AdminUserDetail = AdminUserRow & {
     /** Same rule as the seller screens: unverified / verified_demo (development only) / not_available */
     identity_verification: { status: import('../types/program').IdentityVerificationStatus; verified_at: string | null }
   }
-  programs: { total: number; published: number; suspended: number; admin_suspended: number; draft: number }
+  programs: { total: number; published: number; suspended: number; admin_hidden: number; admin_suspended: number; admin_ended: number; draft: number }
   /** 通報状況: reports about the user / their programs / their reviews, and reports the user made */
   reports: {
     about_user: { total: number; open: number }
@@ -353,6 +424,8 @@ export type AdminUserDetail = AdminUserRow & {
     about_reviews: { total: number; open: number }
     submitted: number
   }
+  /** 4-3: which items the user changed and when (never the values) */
+  change_history: { fields: string[]; labels: string[]; changed_at: string }[]
   active_suspension: Suspension | null
   suspensions: Suspension[]
   personal_info_visible: boolean
@@ -436,6 +509,14 @@ export type AuditLogListResponse = {
   }
 }
 
+export type AnnouncementAudience = 'all' | 'buyers' | 'sellers'
+
+export const ANNOUNCEMENT_AUDIENCE_OPTIONS: { value: AnnouncementAudience; label: string; hint: string }[] = [
+  { value: 'all', label: '全員', hint: '登録しているすべての利用者（配信後に登録した人も含む）' },
+  { value: 'buyers', label: '購入したことがある人', hint: 'デモ注文をしたことがある人（返金済みも含む）。表示するときに判定します' },
+  { value: 'sellers', label: '販売を始めたことがある人', hint: '販売を一度でも始めたことがある人（今は販売していない人も含む）。表示するときに判定します' },
+]
+
 /** お知らせ配信（N5-N7） */
 export type AdminAnnouncement = {
   id: number
@@ -443,6 +524,15 @@ export type AdminAnnouncement = {
   /** retracted = 配信取り消し済み（P7） */
   status: 'draft' | 'published' | 'retracted'
   status_label: string
+  /** 4-5: 下書き・予約中・配信中・終了・取り消し済み（期間は表示するときに判定） */
+  delivery_status: 'draft' | 'scheduled' | 'delivering' | 'ended' | 'retracted'
+  delivery_status_label: string
+  /** 4-5 配信対象: all = 全員 / buyers = 購入したことがある人 / sellers = 販売を始めたことがある人 */
+  audience: AnnouncementAudience
+  audience_label: string
+  /** 配信開始（予約）・配信終了。null = 指定なし */
+  starts_at: string | null
+  ends_at: string | null
   retracted_at: string | null
   retracted_by: string | null
   retraction_reason: string | null
@@ -505,8 +595,31 @@ export type AdminNewsListResponse = {
   total_pages: number
 }
 
+export type DashboardTransactionRow = {
+  period: string
+  orders: number
+  sales: number
+  platform_fee: number
+  refunded_orders: number
+  payout: Record<'unpaid' | 'held' | 'refunded' | 'paid', number>
+}
+
 export type AdminDashboard = {
   users: { total: number; suspended: number; new_last_7_days: number }
+  /** 4-2: the period of the tables (day: YYYY-MM-DD, month: YYYY-MM, Japan time) */
+  period: { unit: 'day' | 'month'; from: string; to: string; notice: string | null; max_days: number; max_months: number }
+  user_stats: {
+    rows: { period: string; new_users: number; total_users: number; suspensions: number }[]
+    totals: { new_users: number; suspensions: number; total_users: number }
+  }
+  transactions: { rows: DashboardTransactionRow[]; totals: DashboardTransactionRow }
+  payments: {
+    by_method: { payment_method: string; label: string; count: number }[]
+    completed: number
+    refund_under_review: number
+    refunded: number
+  }
+  payout_status_labels: Record<'unpaid' | 'held' | 'refunded' | 'paid', string>
   /** Only for operators with the inquiry management permission */
   inquiries?: { open: number; in_progress: number }
   /** Only for operators who may view refund requests */

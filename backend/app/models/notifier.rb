@@ -17,6 +17,12 @@ class Notifier
              access.program_id ? "/my/programs/#{access.program_id}" : "/my/programs")
     end
 
+    # 販売者への支払い（デモ）の記録
+    def payout_recorded(payout)
+      period = "#{I18n.l(payout.week_start, format: :long)}〜#{I18n.l(payout.week_end, format: :long)}"
+      notify(payout.seller, "payout_recorded", { period: period, amount: payout.amount.to_fs(:delimited) }, "/sales")
+    end
+
     # 返金申請の受付（購入者の申請、または運営による72時間経過後の例外申請の登録）
     def refund_requested(request)
       access = request.demo_program_access
@@ -48,9 +54,12 @@ class Notifier
              "/inquiries/#{inquiry.id}")
     end
 
-    def program_admin_suspended(program)
-      notify(program.user, "program_admin_suspended", { title: program.title }, "/my/programs/#{program.id}")
+    # 4-4: the kind follows the program's new status (admin_hidden / admin_suspended / admin_ended)
+    def program_admin_restricted(program)
+      notify(program.user, "program_#{program.status}", { title: program.title }, "/my/programs/#{program.id}")
     end
+
+    def program_admin_suspended(program) = program_admin_restricted(program)
 
     def program_admin_unsuspended(program)
       notify(program.user, "program_admin_unsuspended", { title: program.title }, "/my/programs/#{program.id}")

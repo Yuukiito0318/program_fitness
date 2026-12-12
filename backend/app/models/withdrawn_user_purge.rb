@@ -9,7 +9,7 @@
 # again: W9), nickname, bio, birth date, training start month, password (random), email verification and identity
 # verification (demo) times, login sessions.
 # Deleted: training logs (and their exercises), favorites (F4), notifications and announcement read / hidden
-# records (N9).
+# records (N9), the user information change history (4-3).
 # Report snapshots (F1): the profile copied at report time is replaced, in every report the user made or was the
 # subject of — nickname / bio of a reported user, seller_nickname of a reported program, author_nickname of a
 # reported review become 「退会したユーザー（個人情報削除済み）」 / nil. The report itself (reason, detail, review body
@@ -47,6 +47,7 @@ class WithdrawnUserPurge
       # N9: the user's notifications and their read / hidden records of announcements
       user.notifications.delete_all
       user.announcement_receipts.delete_all
+      user.change_events.delete_all # 4-3: the change history goes with the personal data
       user.sessions.delete_all
       scrub_report_snapshots!(user)
       user.update_columns(

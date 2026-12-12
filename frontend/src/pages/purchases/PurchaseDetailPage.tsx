@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Alert } from '../../components/Form'
 import { api, ApiError } from '../../lib/api'
-import { formatDateTime, formatPrice } from '../../types/program'
+import { exerciseSpec, formatDateTime, formatPrice } from '../../types/program'
+import { MealNote, WellnessNotice } from '../../components/WellnessNotice'
 import { REFUND_STATUS_BADGE, type Purchase } from '../../types/refund'
 import { ReportButton } from '../../components/ReportButton'
 import { PurchaseReviewSection } from './PurchaseReviewSection'
@@ -44,7 +45,12 @@ export function PurchaseDetailPage() {
       </p>
       {purchase.seller?.nickname && (
         <p className="hint purchase-seller">
-          販売者：{purchase.seller.nickname}
+          販売者：
+          {purchase.seller.public_id ? (
+            <Link to={`/sellers/${purchase.seller.public_id}`}>{purchase.seller.nickname}</Link>
+          ) : (
+            purchase.seller.nickname
+          )}
           {purchase.seller.withdrawn && '（購入時点の内容は引き続き閲覧・記録できます）'}
         </p>
       )}
@@ -68,6 +74,7 @@ export function PurchaseDetailPage() {
             ))}
           </div>
           <p className="copy-notice">無断での複製・転載・配布を禁止します。</p>
+          {purchase.wellness_notice && <WellnessNotice text={purchase.wellness_notice} />}
           {purchase.program_id && (
             <ReportButton
               target={{ target_kind: 'program', program_id: purchase.program_id }}
@@ -83,15 +90,12 @@ export function PurchaseDetailPage() {
                 {day.exercises.map((ex) => (
                   <li key={ex.key}>
                     <div className="exercise-name">{ex.name}</div>
-                    <div className="exercise-spec">
-                      {[ex.sets ? `${ex.sets}セット` : null, ex.reps ? `${ex.reps}回` : null, ex.weight, ex.rest ? `休憩 ${ex.rest}` : null]
-                        .filter(Boolean)
-                        .join(' ・ ')}
-                    </div>
+                    <div className="exercise-spec">{exerciseSpec(ex)}</div>
                     {ex.note && <div className="hint pre-wrap">{ex.note}</div>}
                   </li>
                 ))}
               </ol>
+              <MealNote text={day.meal_note} />
             </div>
           ))}
           <p className="hint">購入時点の内容です。販売者が後から編集しても変わりません。</p>

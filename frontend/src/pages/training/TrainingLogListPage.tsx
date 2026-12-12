@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { Alert } from '../../components/Form'
 import { api, ApiError } from '../../lib/api'
-import { formatTrainedOn, formatWeight, type TrainingLog, type TrainingLogListResponse } from '../../types/training'
+import { formatRecordedTimeDistance, formatTrainedOn, formatWeight, type TrainingLog, type TrainingLogListResponse } from '../../types/training'
+import { MealNote } from '../../components/WellnessNotice'
 import './training.css'
+import { useConfirm } from '../../components/confirm'
 
 const FILTER_KEYS = ['program', 'exercise', 'from', 'to'] as const
 
 // トレーニングメモ一覧（本人の記録のみ。新しい日付順。プログラム・種目・日付で絞り込み）
 export function TrainingLogListPage() {
+  const confirm = useConfirm()
   const [searchParams, setSearchParams] = useSearchParams()
   const [data, setData] = useState<TrainingLogListResponse | null>(null)
   const [error, setError] = useState('')
@@ -44,7 +47,7 @@ export function TrainingLogListPage() {
   const filtered = FILTER_KEYS.some((k) => searchParams.get(k))
 
   const handleDelete = async (log: TrainingLog) => {
-    if (!window.confirm(`${formatTrainedOn(log.trained_on)}の記録を削除しますか？\n削除すると元に戻せません。`)) return
+    if (!(await confirm({ message: `${formatTrainedOn(log.trained_on)}の記録を削除しますか？\n削除すると元に戻せません。`, confirmLabel: '削除する', danger: true }))) return
     try {
       await api.delete(`/api/my/training_logs/${log.id}`)
       setMessage('記録を削除しました。')
@@ -155,11 +158,13 @@ export function TrainingLogListPage() {
                           {formatWeight(s.weight)} × {s.reps}
                         </span>
                       ))}
+                      {formatRecordedTimeDistance(ex) && <span className="training-set-chip">{formatRecordedTimeDistance(ex)}</span>}
                     </span>
                   </li>
                 ))}
               </ul>
               {log.note && <p className="training-log-note pre-wrap">{log.note}</p>}
+              <MealNote text={log.meal_note} />
               <div className="training-log-actions">
                 {log.program.recordable && (
                   <Link className="button small secondary" to={`/training/${log.id}/edit`}>
